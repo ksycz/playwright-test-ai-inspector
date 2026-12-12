@@ -6,7 +6,7 @@ import {
   validCheckoutDetails,
   validUser,
 } from '../data';
-import { addSampleProductToCart, loginWithProductInCart } from '../fixtures';
+import { addSampleProductToCart, useSignedInSession } from '../fixtures';
 import { CartPage, CheckoutPage, LoginPage, OrderConfirmationPage, ProductsPage } from '../pages';
 
 /**
@@ -142,43 +142,47 @@ test.describe('@e2e MCP-explored journeys', () => {
     await expect(loginPage.welcomeMessage(validUser.username)).toBeVisible();
   });
 
-  test('P2-M6-13: checkout rejects a name containing only spaces', async ({ page }) => {
-    const checkoutPage = new CheckoutPage(page);
+  test.describe('signed in (saved session)', () => {
+    useSignedInSession();
 
-    await loginWithProductInCart(page);
-    await checkoutPage.goto();
-    await checkoutPage.fillForm({ ...validCheckoutDetails, name: '   ' });
-    await checkoutPage.placeOrder({ waitForConfirmation: false });
+    test('P2-M6-13: checkout rejects a name containing only spaces', async ({ page }) => {
+      const checkoutPage = new CheckoutPage(page);
 
-    await expect(checkoutPage.validationError('Name is required')).toBeVisible();
-    await expect(page).toHaveURL('/checkout');
-  });
+      await addSampleProductToCart(page);
+      await checkoutPage.goto();
+      await checkoutPage.fillForm({ ...validCheckoutDetails, name: '   ' });
+      await checkoutPage.placeOrder({ waitForConfirmation: false });
 
-  test('P2-M6-14: checkout and confirmation show quantity and line subtotal', async ({ page }) => {
-    const productsPage = new ProductsPage(page);
-    const checkoutPage = new CheckoutPage(page);
-    // Fixed on purpose: 2 x $29.99.
-    const lineSubtotal = '$59.98';
-    const quantityLabel = `${sampleProduct.name} × 2`;
+      await expect(checkoutPage.validationError('Name is required')).toBeVisible();
+      await expect(page).toHaveURL('/checkout');
+    });
 
-    await loginWithProductInCart(page);
-    await productsPage.goto();
-    await productsPage.addToCart(sampleProduct.name);
-    await expect(productsPage.cartLink(2)).toBeVisible();
+    test('P2-M6-14: checkout and confirmation show quantity and line subtotal', async ({ page }) => {
+      const productsPage = new ProductsPage(page);
+      const checkoutPage = new CheckoutPage(page);
+      // Fixed on purpose: 2 x $29.99.
+      const lineSubtotal = '$59.98';
+      const quantityLabel = `${sampleProduct.name} × 2`;
 
-    await checkoutPage.goto();
-    const summaryLine = checkoutPage.orderSummaryItem(sampleProduct.name);
-    await expect(summaryLine).toContainText(quantityLabel);
-    await expect(summaryLine).toContainText(lineSubtotal);
+      await addSampleProductToCart(page);
+      await productsPage.goto();
+      await productsPage.addToCart(sampleProduct.name);
+      await expect(productsPage.cartLink(2)).toBeVisible();
 
-    await checkoutPage.fillForm(validCheckoutDetails);
-    await checkoutPage.placeOrder();
+      await checkoutPage.goto();
+      const summaryLine = checkoutPage.orderSummaryItem(sampleProduct.name);
+      await expect(summaryLine).toContainText(quantityLabel);
+      await expect(summaryLine).toContainText(lineSubtotal);
 
-    const orderLine = page
-      .getByRole('region', { name: 'Order details' })
-      .getByRole('listitem')
-      .filter({ hasText: sampleProduct.name });
-    await expect(orderLine).toContainText(quantityLabel);
-    await expect(orderLine).toContainText(lineSubtotal);
+      await checkoutPage.fillForm(validCheckoutDetails);
+      await checkoutPage.placeOrder();
+
+      const orderLine = page
+        .getByRole('region', { name: 'Order details' })
+        .getByRole('listitem')
+        .filter({ hasText: sampleProduct.name });
+      await expect(orderLine).toContainText(quantityLabel);
+      await expect(orderLine).toContainText(lineSubtotal);
+    });
   });
 });

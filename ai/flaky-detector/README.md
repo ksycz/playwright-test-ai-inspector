@@ -35,7 +35,7 @@ Configured in `playwright.config.ts` as:
 ['json', { outputFile: 'test-results/playwright-results.json' }]
 ```
 
-On CI, retries are on (`retries: 2` when `CI=true`) so flaky tests surface in the JSON report as `flaky`. `failOnFlakyTests` is on too, so the run that reports a flaky test also fails.
+Pull requests and local runs use `retries: 0`, so the data comes from the nightly run (`.github/workflows/nightly-flaky.yml`): every suite with `--retries=2`. Download its `nightly-flaky` artifact and run `npm run analyze:flaky -- playwright-results.json`. With `CI` set, `failOnFlakyTests` makes that run fail when a test is flaky. Locally: `CI=true npm test -- --retries=2`.
 
 ## Fixtures
 

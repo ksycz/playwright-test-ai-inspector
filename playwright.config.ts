@@ -1,14 +1,19 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Same rule as tests/fixtures/login-mode.ts. Kept inline: scripts/playwright-config.test.mts loads
+// this file with plain Node, which can't resolve an extensionless import.
+const LOGIN_VIA_UI = !!process.env.VITE_SEEDED_BUGS || process.env.LOGIN_VIA_UI === '1';
+
 /**
  * Artifact policy (P2-M7):
  * - test-results/  — per-test output (screenshots, videos, traces, error context)
  *                   and playwright-results.json (JSON reporter for flaky analysis)
  * - playwright-report/ — HTML report from the html reporter
  *
- * Trace strategy: on-first-retry (captures traces when CI retries a flaky/failed test).
- * Flaky tests fail CI: retries only tell flaky from broken; a test that passes on retry still
- *                   fails the run (failOnFlakyTests), so it can't merge green.
+ * Trace strategy: retain-on-failure (records every test, keeps the trace only when it fails).
+ * No retries, locally or on CI: a failure fails the run on its first attempt, and its trace is kept.
+ * failOnFlakyTests stays on in CI as a guard: if someone runs with --retries, a test that passes
+ *                   only on a retry still fails the run, so it can't merge green.
  * Screenshot/video: only retained on failure to keep local runs lightweight.
  * Flaky analysis: npm run analyze:flaky (reads test-results/playwright-results.json)
  *
@@ -24,10 +29,11 @@ export default defineConfig({
   outputDir: 'test-results',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  // A test that passes only on a retry is still reported as flaky, and the run fails.
+  retries: 0,
+  // Only matters when a run passes --retries: a test that passes only on a retry fails the run.
   failOnFlakyTests: !!process.env.CI,
-  // Two workers on CI. Higher than that waits on a green smoke run first.
+  // Two workers per CI job. In CI the e2e, api and visual jobs start only after the smoke job
+  // passes (needs: smoke in .github/workflows/playwright.yml).
   workers: process.env.CI ? 2 : undefined,
   reporter: [
     ['./tests/reporters/readable.ts'],
@@ -48,14 +54,22 @@ export default defineConfig({
   },
   use: {
     baseURL: 'http://localhost:5173',
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
+  // `setup` signs in once and saves playwright/.auth/user.json (https://playwright.dev/docs/auth).
+  // Tests start signed out; describes that need a session call useSignedInSession(). Seeded-bug
+  // and drift runs (LOGIN_VIA_UI, see tests/fixtures/login-mode.ts) skip setup and sign in
+  // through the form in each test, so one broken login doesn't skip the whole run.
   projects: [
+    ...(LOGIN_VIA_UI
+      ? []
+      : [{ name: 'setup', testMatch: /auth\.setup\.ts$/, use: { ...devices['Desktop Chrome'] } }]),
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
+      dependencies: LOGIN_VIA_UI ? [] : ['setup'],
     },
   ],
   webServer: {

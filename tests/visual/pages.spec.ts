@@ -1,9 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sampleProduct } from '../data';
-import {
-  addSampleProductToCart,
-  loginViaUi,
-} from '../fixtures';
+import { addSampleProductToCart, useSignedInSession } from '../fixtures';
 import {
   CartPage,
   CheckoutPage,
@@ -87,13 +84,16 @@ test.describe('@visual Demo Shop pages', () => {
     await assertPageScreenshot(page, 'cart-with-item.png');
   });
 
-  test('P6-M3-02: checkout form matches baseline', async ({ page }) => {
-    await loginViaUi(page);
-    await addSampleProductToCart(page);
-    const checkoutPage = new CheckoutPage(page);
-    await checkoutPage.goto();
-    await expect(checkoutPage.heading).toBeVisible();
-    await expect(checkoutPage.nameInput).toBeVisible();
-    await assertPageScreenshot(page, 'checkout.png');
+  test.describe('signed in (saved session)', () => {
+    useSignedInSession();
+
+    test('P6-M3-02: checkout form matches baseline', async ({ page }) => {
+      await addSampleProductToCart(page);
+      const checkoutPage = new CheckoutPage(page);
+      await checkoutPage.goto();
+      await expect(checkoutPage.heading).toBeVisible();
+      await expect(checkoutPage.nameInput).toBeVisible();
+      await assertPageScreenshot(page, 'checkout.png');
+    });
   });
 });

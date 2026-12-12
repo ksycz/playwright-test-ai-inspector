@@ -505,7 +505,7 @@ Full debugging workflow: [`docs/TESTING.md`](docs/TESTING.md).
 
 A trace is a recording of one test: every action, a DOM snapshot before and after it, network calls and console output. You open it in Playwright's Trace Viewer and step through the test like a video.
 
-This repo records traces only **on the first retry** (`trace: 'on-first-retry'`), because recording every test is slow. Locally there are no retries, so a normal run writes no trace. For a demo, ask for one with `--trace on`.
+This repo records a trace for every test and keeps it only when the test fails (`trace: 'retain-on-failure'`). A green run writes no trace. For a demo, ask for one with `--trace on`.
 
 **1. Produce a trace (about 1 minute)**
 
@@ -515,7 +515,7 @@ npm run test:smoke -- tests/smoke/error-empty-states.spec.ts --trace on
 
 Every test in that file now writes `test-results/<test-folder>/trace.zip`, even when it passes. If `npm run dev` is running, the tests reuse it.
 
-Don't add `CI=true` for this. With `CI` set, the config turns on retries **and** starts its own dev server on port 5173 instead of reusing yours. If `npm run dev` is already running, the run stops with "Port 5173 is already in use" (from `scripts/playwright.sh`).
+Don't add `CI=true` for this. With `CI` set, the config starts its own dev server on port 5173 instead of reusing yours. If `npm run dev` is already running, the run stops with "Port 5173 is already in use" (from `scripts/playwright.sh`).
 
 **2. Open Trace Viewer**
 
@@ -533,7 +533,7 @@ To see a real failure instead, download `test-results-*` from a failed GitHub Ac
 - Network / console as supporting evidence
 - `npm run analyze:report` on the same failure folder adds a classification and next steps
 
-Config: `trace: 'on-first-retry'` in `playwright.config.ts`; screenshots and videos are kept only on failure.
+Config: `trace: 'retain-on-failure'` in `playwright.config.ts`; screenshots and videos are kept only on failure.
 
 ### Continuous Integration
 
@@ -542,7 +542,7 @@ GitHub Actions runs Playwright on every push to `main` and on pull requests:
 - **Workflow:** `.github/workflows/playwright.yml`
 - **Node:** 22 (from `.nvmrc`)
 - **Browsers:** project-local Chromium in `.playwright-browsers/`
-- **Suites:** `test:smoke`, `test:e2e`, `test:api`, and `test:visual` run in parallel matrix jobs
+- **Suites:** `test:smoke` runs first; when it passes, `test:e2e`, `test:api`, and `test:visual` run in parallel matrix jobs
 - **On failure:** `playwright-report/` and `test-results/` are uploaded as downloadable artifacts
 - **Always:** `playwright-json-<suite>` artifacts feed the AI run-summary job
 - **Pull requests:** sticky AI run summary comment after the matrix finishes, plus the new-dependency gate against the PR base (see below) and a check, in its own workflow, that fails when the PR adds an `eslint-disable`, `@ts-ignore` or `@ts-expect-error` comment the description doesn't approve with `Suppression added: <file> <what and why>, approved by <name>` (`scripts/check-suppressions.mjs`)
@@ -551,7 +551,7 @@ GitHub Actions runs Playwright on every push to `main` and on pull requests:
 - **One required check:** the last job, **CI result**, passes only if every other job succeeded or was skipped on purpose, and `main` requires it. A failing suite, gate or provenance audit blocks the merge. On a pull request, the two scripts that decide the outcome, `scripts/should-run-ci.mjs` (whether the gate and test jobs run) and `scripts/ci-result.mjs` (this check), run from the base commit, checked out into `trusted/`, so a pull request cannot edit them to judge itself; a PR that changes them is judged by the base version, and their unit tests run on the PR's code in `ai-unit`. The other `scripts/should-run-*.mjs` scripts (browser suites, Renovate, mutation, test review) run from `trusted/` too, `run_ci` is written by its own step that runs only the trusted script, and each output is accepted only as `true` or `false`. GitHub still takes the workflow file itself from the pull request, so only a required code-owner review of `.github/` would close that gap, which a single-account repository cannot enforce.
 - **Only what a change can affect:** a docs-only pull request skips the test jobs; one that only changes `ai/` tooling skips the browser suites; mutation testing runs only when mutated code or tests change, and reuses earlier results (cached Stryker incremental file). The table is in [`docs/TESTING.md`](docs/TESTING.md#which-jobs-run). Suite jobs use the Playwright container image that matches the installed `@playwright/test` version, and they run with 2 workers. The gates and the Renovate versus Dependabot split are in [`docs/TESTING.md`](docs/TESTING.md).
 
-To run locally the way CI does (2 retries, a fresh dev server, a trace on each first retry, and a failed run when a test passes only on a retry), prefix a command with `CI=true`, for example `CI=true npm run test:smoke`. Stop `npm run dev` first: with `CI` set, the tests start their own server on port 5173.
+To run locally the way CI does (no retries, a fresh dev server, `forbidOnly`, and a trace kept for each failed test), prefix a command with `CI=true`, for example `CI=true npm run test:smoke`. Stop `npm run dev` first: with `CI` set, the tests start their own server on port 5173.
 
 ### Dependency gate
 
@@ -654,7 +654,7 @@ The goal is not to replace engineers, but to reduce investigation time.
 
 ### Flaky Test Detector
 
-Reads Playwright's JSON results and separates **flaky** tests (failed, then passed on a retry) from **hard failures** (failed every attempt). Retries happen in CI, or locally with `CI=true`; there a flaky test also fails the run (`failOnFlakyTests`), so the report tells you which tests to fix.
+Reads Playwright's JSON results and separates **flaky** tests (failed, then passed on a retry) from **hard failures** (failed every attempt). Pull requests run with `retries: 0`, so the flaky data comes from the nightly run (`.github/workflows/nightly-flaky.yml`, also started by hand from the Actions tab). It runs every suite with `--retries=2`, fails when a test passes only on a retry (`failOnFlakyTests`), and uploads `nightly-flaky` with `playwright-results.json` and the flaky report. Locally, `CI=true npm test -- --retries=2` does the same.
 
 After a run (reads `test-results/playwright-results.json`):
 

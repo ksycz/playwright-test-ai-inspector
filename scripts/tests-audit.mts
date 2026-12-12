@@ -223,7 +223,8 @@ export async function main(argv: string[]): Promise<number> {
       {
         stdio: ['ignore', 'ignore', 'inherit'],
         // CI=1 makes Playwright start a fresh dev server instead of reusing a running one.
-        env: { ...process.env, CI: '1', VITE_SEEDED_BUGS: bug, PLAYWRIGHT_JSON_OUTPUT_NAME: reportFile },
+        // LOGIN_VIA_UI: every run, the clean one too, signs in through the form (tests/fixtures/login-mode.ts).
+        env: { ...process.env, CI: '1', LOGIN_VIA_UI: '1', VITE_SEEDED_BUGS: bug, PLAYWRIGHT_JSON_OUTPUT_NAME: reportFile },
       },
     );
     let report: unknown;

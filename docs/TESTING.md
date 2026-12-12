@@ -36,29 +36,29 @@ Playwright is configured to:
 - write the HTML report to `playwright-report/`
 - capture screenshots only on failure (`screenshot: 'only-on-failure'`)
 - retain video only on failure (`video: 'retain-on-failure'`)
-- capture traces on the first retry (`trace: 'on-first-retry'`)
+- keep a trace for every failed test (`trace: 'retain-on-failure'`)
 - print one console line per test (title and duration) plus `html` and JSON reporters
 
 ### Output locations
 
 | Path | Contents |
 |---|---|
-| `test-results/` | Screenshots, videos, traces (`.zip`), and `error-context.md` per failed/retried test |
+| `test-results/` | Screenshots, videos, traces (`.zip`), and `error-context.md` per failed test |
 | `playwright-report/` | Interactive HTML report from the latest run |
 
 Both directories are gitignored.
 
 ### Trace strategy
 
-- **CI (`CI=true`):** tests retry up to 2 times; traces are captured on the first retry so flaky failures include a replayable timeline. Retries only tell flaky from broken: `failOnFlakyTests` still fails the run when a test passes only on a retry, so the suite job and the `CI result` check go red.
-- **Local:** retries are disabled by default; run with `CI=true npm test` to match CI retry/trace behaviour.
+- **No retries, locally or in CI (`retries: 0`):** a test that fails, fails the run on its first attempt. Every test records a trace and the trace is kept only when the test fails (`trace: 'retain-on-failure'`), so each failure has a replayable timeline. Flaky data comes from the nightly run (`.github/workflows/nightly-flaky.yml`, cron plus `workflow_dispatch`): every suite with `--retries=2`, and `failOnFlakyTests` fails it when a test passes only on a retry. It uploads `nightly-flaky` (`playwright-results.json`, flaky report, run summary) for `analyze:flaky`.
+- **Local:** same trace policy; `CI=true npm test` also starts a fresh dev server, as CI does.
 - Open a trace file after a failed run:
 
 ```bash
 npm run trace -- test-results/<test-folder>/trace.zip
 ```
 
-Playwright prints the exact trace path in the terminal when a retry captures one.
+Playwright prints the exact trace path in the terminal when a failed test keeps one.
 
 ### Debugging workflow
 
@@ -160,7 +160,7 @@ CI matrix includes the `api` and `visual` suites alongside smoke and e2e.
 
 - Custom fixtures live in `tests/fixtures/` and export from `tests/fixtures/index.ts`
 - Import `test` and `expect` from `../fixtures` (not `@playwright/test`) when using fixtures
-- `loggedInPage` — authenticated session via UI login
+- `loggedInPage` — page started from the session saved by the `setup` project (`tests/auth.setup.ts`, `playwright/.auth/user.json`); describes opt in to the same session with `useSignedInSession()`; seeded-bug and drift runs (`VITE_SEEDED_BUGS`, `tests:audit`, `locator:eval`) sign in through the form instead (`tests/fixtures/login-mode.ts`)
 - `cartWithItem` — catalogue page with the shared sample product in cart
 - Helpers `loginViaUi(page)` and `addSampleProductToCart(page)` are available for gradual adoption
 - Example scenarios: `tests/fixtures/fixtures.spec.ts`
@@ -206,7 +206,7 @@ Besides the five bugs the exploration agent is scored on, the shop has 13 `audit
 GitHub Actions workflow: `.github/workflows/playwright.yml`
 
 - Triggers on `push` to `main` and on `pull_request`
-- Matrix jobs run `test:smoke`, `test:e2e`, `test:api`, and `test:visual` in parallel with `CI=true` and 2 workers
+- The `smoke` job runs `test:smoke` first; once it passes, matrix jobs run `test:e2e`, `test:api`, and `test:visual` in parallel. Each job uses `CI=true` and 2 workers. When smoke fails, the other suites are skipped and `CI result` fails on smoke
 - Uses Node 22 from `.nvmrc`. The suite jobs run in the Playwright container image that matches the installed `@playwright/test` version, so Chromium is already there. Local runs still use `.playwright-browsers`.
 - Always uploads `playwright-json-<suite>` (`playwright-results.json`) for AI run summaries
 - On failure, also uploads `playwright-report/` and full `test-results/` (14-day retention)
@@ -223,7 +223,7 @@ GitHub Actions workflow: `.github/workflows/playwright.yml`
 | Only `ai/` tooling (plus docs) | no: that code runs outside the browser | yes | if it touches mutated code or tests |
 | Anything else (app, tests, config, lockfiles, scripts, workflows) | yes | yes | if it touches mutated code or tests |
 | Push to `main` | yes | yes | if it touches mutated code or tests |
-| Nightly | no | no | yes, all mutants |
+| Nightly | no (the separate nightly flaky run runs every suite with `--retries=2`) | no | yes, all mutants |
 
 ### CI gates
 

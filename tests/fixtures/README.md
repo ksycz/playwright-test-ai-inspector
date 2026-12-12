@@ -39,13 +39,15 @@ Following https://playwright.dev/docs/auth, the `setup` project (`tests/auth.set
 Tests still start signed out. A describe that needs a signed-in user opts in:
 
 ```ts
-import { addSampleProductToCart, AUTH_FILE } from '../fixtures';
+import { addSampleProductToCart, useSignedInSession } from '../fixtures';
 
 test.describe('signed in (saved session)', () => {
-  test.use({ storageState: AUTH_FILE });
+  useSignedInSession();
   // ...
 });
 ```
+
+`useSignedInSession()` normally applies the saved session (`test.use({ storageState: AUTH_FILE })`). In seeded-bug and drift runs it signs each test in through the form instead, and the config drops the `setup` project. Those runs are any run with `VITE_SEEDED_BUGS` set, and `npm run tests:audit` and `npm run locator:eval`, which set `LOGIN_VIA_UI=1` (`tests/fixtures/login-mode.ts`). A planted login bug then fails each test that signs in, as before, instead of failing setup and skipping the whole run. `loggedInPage` follows the same switch.
 
 Tests that check the sign-in form itself (`tests/smoke/authentication.spec.ts`, `P1-M7-07`, the login journeys in `tests/e2e`) keep signing in through the UI.
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sampleProduct } from '../data';
-import { addSampleProductToCart, AUTH_FILE } from '../fixtures';
+import { addSampleProductToCart, useSignedInSession } from '../fixtures';
 import {
   CartPage,
   CheckoutPage,
@@ -85,7 +85,7 @@ test.describe('@visual Demo Shop pages', () => {
   });
 
   test.describe('signed in (saved session)', () => {
-    test.use({ storageState: AUTH_FILE });
+    useSignedInSession();
 
     test('P6-M3-02: checkout form matches baseline', async ({ page }) => {
       await addSampleProductToCart(page);

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { checkoutFieldErrors } from '../data';
-import { addSampleProductToCart, AUTH_FILE } from '../fixtures';
+import { addSampleProductToCart, useSignedInSession } from '../fixtures';
 import {
   CartPage,
   CheckoutPage,
@@ -37,7 +37,7 @@ test.describe('@smoke P1-M9 — Error and Empty States', () => {
   });
 
   test.describe('signed in (saved session)', () => {
-    test.use({ storageState: AUTH_FILE });
+    useSignedInSession();
 
     test('P1-M9-05: checkout validation errors for each required field', async ({ page }) => {
       const checkoutPage = new CheckoutPage(page);

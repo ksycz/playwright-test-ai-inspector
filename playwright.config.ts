@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Same rule as tests/fixtures/login-mode.ts. Kept inline: scripts/playwright-config.test.mts loads
+// this file with plain Node, which can't resolve an extensionless import.
+const LOGIN_VIA_UI = !!process.env.VITE_SEEDED_BUGS || process.env.LOGIN_VIA_UI === '1';
+
 /**
  * Artifact policy (P2-M7):
  * - test-results/  — per-test output (screenshots, videos, traces, error context)
@@ -54,18 +58,18 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
+  // `setup` signs in once and saves playwright/.auth/user.json (https://playwright.dev/docs/auth).
+  // Tests start signed out; describes that need a session call useSignedInSession(). Seeded-bug
+  // and drift runs (LOGIN_VIA_UI, see tests/fixtures/login-mode.ts) skip setup and sign in
+  // through the form in each test, so one broken login doesn't skip the whole run.
   projects: [
-    // Signs in once and saves playwright/.auth/user.json (https://playwright.dev/docs/auth).
-    {
-      name: 'setup',
-      testMatch: /auth\.setup\.ts$/,
-      use: { ...devices['Desktop Chrome'] },
-    },
+    ...(LOGIN_VIA_UI
+      ? []
+      : [{ name: 'setup', testMatch: /auth\.setup\.ts$/, use: { ...devices['Desktop Chrome'] } }]),
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      // Starts signed out; describes that need a session use test.use({ storageState: AUTH_FILE }).
-      dependencies: ['setup'],
+      dependencies: LOGIN_VIA_UI ? [] : ['setup'],
     },
   ],
   webServer: {

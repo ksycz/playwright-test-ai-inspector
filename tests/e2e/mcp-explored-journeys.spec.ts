@@ -6,7 +6,7 @@ import {
   validCheckoutDetails,
   validUser,
 } from '../data';
-import { addSampleProductToCart, AUTH_FILE } from '../fixtures';
+import { addSampleProductToCart, useSignedInSession } from '../fixtures';
 import { CartPage, CheckoutPage, LoginPage, OrderConfirmationPage, ProductsPage } from '../pages';
 
 /**
@@ -143,7 +143,7 @@ test.describe('@e2e MCP-explored journeys', () => {
   });
 
   test.describe('signed in (saved session)', () => {
-    test.use({ storageState: AUTH_FILE });
+    useSignedInSession();
 
     test('P2-M6-13: checkout rejects a name containing only spaces', async ({ page }) => {
       const checkoutPage = new CheckoutPage(page);

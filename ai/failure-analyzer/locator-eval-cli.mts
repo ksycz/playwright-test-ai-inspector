@@ -69,7 +69,8 @@ export async function main(argv: string[]): Promise<number> {
       {
         stdio: ['ignore', 'inherit', 'inherit'],
         // CI=1 makes Playwright start a fresh dev server instead of reusing a running one.
-        env: { ...process.env, CI: '1', VITE_SEEDED_BUGS: drifts },
+        // LOGIN_VIA_UI: sign in through the form, so a login drift fails each test on its own.
+        env: { ...process.env, CI: '1', LOGIN_VIA_UI: '1', VITE_SEEDED_BUGS: drifts },
       },
     );
     const scores: FailureScore[] = [];

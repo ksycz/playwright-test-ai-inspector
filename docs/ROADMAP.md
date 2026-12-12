@@ -1261,7 +1261,7 @@ Summary:
 - Added `loggedInPage` and `cartWithItem` fixtures using Playwright `test.extend` and `mergeTests`.
 - Exported reusable helpers `loginViaUi` and `addSampleProductToCart` for gradual adoption in smoke specs.
 - Added `tests/fixtures/fixtures.spec.ts` with P2-M4-01 through P2-M4-03 example scenarios composing fixtures with page objects.
-- 2026-12-12: sign in once per run (P2-M4-04, `tests/auth.setup.ts`, a `setup` project the `chromium` project depends on) and reuse the saved `storageState` in `loggedInPage` and in the describes that only need a signed-in user; `loginWithProductInCart` removed. Same day: CI runs with `retries: 0` and `trace: 'retain-on-failure'` (replaces the `on-first-retry` decision in P2-M7), and the e2e, api and visual jobs wait for a green smoke job.
+- 2026-12-12: sign in once per run (P2-M4-04, `tests/auth.setup.ts`, a `setup` project the `chromium` project depends on) and reuse the saved `storageState` in `loggedInPage` and in the describes that only need a signed-in user (`useSignedInSession()`); `loginWithProductInCart` removed. Seeded-bug and drift runs (`VITE_SEEDED_BUGS`, `tests:audit`, `locator:eval`) skip the `setup` project and sign in through the form, so the drift scores below keep their meaning. Same day: CI runs with `retries: 0` and `trace: 'retain-on-failure'` (replaces the `on-first-retry` decision in P2-M7), and the e2e, api and visual jobs wait for a green smoke job.
 
 Architectural decisions:
 

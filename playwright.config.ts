@@ -6,9 +6,10 @@ import { defineConfig, devices } from '@playwright/test';
  *                   and playwright-results.json (JSON reporter for flaky analysis)
  * - playwright-report/ — HTML report from the html reporter
  *
- * Trace strategy: on-first-retry (captures traces when CI retries a flaky/failed test).
- * Flaky tests fail CI: retries only tell flaky from broken; a test that passes on retry still
- *                   fails the run (failOnFlakyTests), so it can't merge green.
+ * Trace strategy: retain-on-failure (records every test, keeps the trace only when it fails).
+ * No retries, locally or on CI: a failure fails the run on its first attempt, and its trace is kept.
+ * failOnFlakyTests stays on in CI as a guard: if someone runs with --retries, a test that passes
+ *                   only on a retry still fails the run, so it can't merge green.
  * Screenshot/video: only retained on failure to keep local runs lightweight.
  * Flaky analysis: npm run analyze:flaky (reads test-results/playwright-results.json)
  *
@@ -24,8 +25,8 @@ export default defineConfig({
   outputDir: 'test-results',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  // A test that passes only on a retry is still reported as flaky, and the run fails.
+  retries: 0,
+  // Only matters when a run passes --retries: a test that passes only on a retry fails the run.
   failOnFlakyTests: !!process.env.CI,
   // Two workers on CI. Higher than that waits on a green smoke run first.
   workers: process.env.CI ? 2 : undefined,
@@ -48,7 +49,7 @@ export default defineConfig({
   },
   use: {
     baseURL: 'http://localhost:5173',
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },

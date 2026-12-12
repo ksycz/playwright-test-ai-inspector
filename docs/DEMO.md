@@ -34,7 +34,7 @@ npm run dev
 npm run test:smoke
 ```
 
-**Say:** tagged suites (`@smoke` / `@e2e` / `@api` / `@visual`), Page Objects, fixtures, CI matrix, traces on first retry.
+**Say:** tagged suites (`@smoke` / `@e2e` / `@api` / `@visual`), Page Objects, fixtures, CI matrix, traces kept on failure.
 
 ### 2:00–3:00 — AI failure investigation (hero moment)
 

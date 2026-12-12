@@ -35,7 +35,7 @@ Configured in `playwright.config.ts` as:
 ['json', { outputFile: 'test-results/playwright-results.json' }]
 ```
 
-On CI, retries are on (`retries: 2` when `CI=true`) so flaky tests surface in the JSON report as `flaky`. `failOnFlakyTests` is on too, so the run that reports a flaky test also fails.
+The suites run with `retries: 0`, locally and on CI, so a test is reported as `flaky` only in a run started with `--retries` (for example `CI=true npm test -- --retries=2`). With `CI` set, `failOnFlakyTests` makes that run fail too.
 
 ## Fixtures
 

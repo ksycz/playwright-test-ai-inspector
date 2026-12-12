@@ -36,29 +36,29 @@ Playwright is configured to:
 - write the HTML report to `playwright-report/`
 - capture screenshots only on failure (`screenshot: 'only-on-failure'`)
 - retain video only on failure (`video: 'retain-on-failure'`)
-- capture traces on the first retry (`trace: 'on-first-retry'`)
+- keep a trace for every failed test (`trace: 'retain-on-failure'`)
 - print one console line per test (title and duration) plus `html` and JSON reporters
 
 ### Output locations
 
 | Path | Contents |
 |---|---|
-| `test-results/` | Screenshots, videos, traces (`.zip`), and `error-context.md` per failed/retried test |
+| `test-results/` | Screenshots, videos, traces (`.zip`), and `error-context.md` per failed test |
 | `playwright-report/` | Interactive HTML report from the latest run |
 
 Both directories are gitignored.
 
 ### Trace strategy
 
-- **CI (`CI=true`):** tests retry up to 2 times; traces are captured on the first retry so flaky failures include a replayable timeline. Retries only tell flaky from broken: `failOnFlakyTests` still fails the run when a test passes only on a retry, so the suite job and the `CI result` check go red.
-- **Local:** retries are disabled by default; run with `CI=true npm test` to match CI retry/trace behaviour.
+- **No retries, locally or in CI (`retries: 0`):** a test that fails, fails the run on its first attempt. Every test records a trace and the trace is kept only when the test fails (`trace: 'retain-on-failure'`), so each failure has a replayable timeline. `failOnFlakyTests` stays on in CI as a guard for a run started with `--retries`: a test that passes only on a retry still fails it.
+- **Local:** same trace policy; `CI=true npm test` also starts a fresh dev server, as CI does.
 - Open a trace file after a failed run:
 
 ```bash
 npm run trace -- test-results/<test-folder>/trace.zip
 ```
 
-Playwright prints the exact trace path in the terminal when a retry captures one.
+Playwright prints the exact trace path in the terminal when a failed test keeps one.
 
 ### Debugging workflow
 

@@ -20,7 +20,7 @@ Before building a feature, write down the user scenarios, the future Playwright 
 - Give every test its own state; Playwright starts each with an empty cart and storage, so tests never depend on each other.
 - Take data from `tests/data` and reach pages by relative path; `baseURL` is set in the config.
 - Regenerate visual baselines in CI: add the `update-visual-baselines` label. PNGs rendered locally differ from CI's and fail there.
-- Fix a flaky test at its cause, using `npm run analyze:flaky` to find it; `retries` is 0 locally and 2 in CI by design, and `failOnFlakyTests` fails a CI run when a test passes only on a retry, so a flaky test never merges green.
+- Fix a flaky test at its cause, using `npm run analyze:flaky` to find it; `retries` is 0 locally and in CI by design, so a flaky test fails the run on its first bad attempt; failed tests keep a trace (`retain-on-failure`). `failOnFlakyTests` stays on in CI for runs started with `--retries`.
 - Debug with `--trace on`. "Port 5173 already used" means a dev server is already running.
 - Keep one command per README demo block so each can be copied alone.
 

@@ -1010,7 +1010,7 @@ Build a production-inspired Playwright testing framework against the completed d
 | **Fixtures** | `auth` (logged-in session), `cart` (preloaded cart), composable with POM |
 | **Test data** | `tests/data/` mirrors app credentials and sample products (single source for tests) |
 | **Tags** | `@smoke`, `@e2e`, `@auth`, `@cart` via `test.describe` / `grep` |
-| **Artifacts** | Traces on first retry; screenshots and videos on failure |
+| **Artifacts** | Traces, screenshots and videos kept on failure |
 | **CI** | GitHub Actions on push/PR; upload HTML report and failure artifacts |
 | **Naming** | Spec files: `kebab-case.spec.ts`; page objects: `PascalCase` + `Page` suffix |
 

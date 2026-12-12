@@ -43,6 +43,8 @@ Exit codes:
 
 ## CI / PR comments
 
+A `flaky` overall status shows as failing (❌, fail tone) and says it blocks the merge: CI runs with `failOnFlakyTests`, so a test that passed only on a retry fails the run.
+
 On `pull_request`, the Playwright workflow:
 
 1. Uploads `playwright-results.json` per matrix suite (always)

@@ -15,14 +15,20 @@ function inlineCode(raw: string): string {
   return `${fence}${pad}${value}${pad}${fence}`;
 }
 
+/** CI fails a run with a flaky test (failOnFlakyTests), so the summary says the PR can't merge. */
+function overallNote(status: RunSummaryReport['overallStatus']): string {
+  return status === 'flaky' ? ' — blocks the merge: a test passed only on a retry' : '';
+}
+
 function statusEmoji(status: SuiteRunSummary['status'] | RunSummaryReport['overallStatus']): string {
   switch (status) {
     case 'passed':
       return '✅';
     case 'failed':
       return '❌';
+    // failOnFlakyTests fails the CI run on a test that passed only on a retry, so flaky is a failure.
     case 'flaky':
-      return '⚠️';
+      return '❌';
     case 'skipped':
       return '⏭️';
     default:
@@ -82,7 +88,7 @@ export function generateRunSummaryMarkdown(report: RunSummaryReport): string {
   const lines: string[] = [
     `## ${report.title}`,
     '',
-    `${statusEmoji(report.overallStatus)} **Overall:** \`${report.overallStatus}\` · Generated ${report.generatedAt}`,
+    `${statusEmoji(report.overallStatus)} **Overall:** \`${report.overallStatus}\`${overallNote(report.overallStatus)} · Generated ${report.generatedAt}`,
     '',
     '### Totals',
     '',
@@ -122,7 +128,7 @@ export function defaultSummaryOutPath(format: 'md' | 'html' = 'md'): string {
 const STATUS_TONE: Record<RunSummaryReport['overallStatus'], string> = {
   passed: 'good',
   failed: 'bad',
-  flaky: 'warn',
+  flaky: 'bad',
   skipped: 'neutral',
   empty: 'neutral',
 };
@@ -165,14 +171,14 @@ export function generateRunSummaryHtml(report: RunSummaryReport): string {
   const { totals } = report;
   const tone = STATUS_TONE[report.overallStatus];
   const body = [
-    `<p class="overall status-${escapeHtml(report.overallStatus)}"><span class="${tone}">Overall: ${escapeHtml(report.overallStatus)}</span></p>`,
+    `<p class="overall status-${escapeHtml(report.overallStatus)}"><span class="${tone}">Overall: ${escapeHtml(report.overallStatus)}${overallNote(report.overallStatus)}</span></p>`,
     section(
       'totals',
       'Totals',
       statTiles([
         { label: 'Passed', value: totals.expected, tone: 'good' },
         { label: 'Hard failures', value: totals.unexpected, tone: totals.unexpected > 0 ? 'bad' : 'neutral' },
-        { label: 'Flaky', value: totals.flaky, tone: totals.flaky > 0 ? 'warn' : 'neutral' },
+        { label: 'Flaky', value: totals.flaky, tone: totals.flaky > 0 ? 'bad' : 'neutral' },
         { label: 'Skipped', value: totals.skipped },
       ]),
     ),

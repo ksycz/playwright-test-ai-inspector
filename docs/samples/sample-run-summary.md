@@ -27,7 +27,7 @@
 - **timeout:** checkout-flow.spec.ts › P1-M7-04: required field validation — `Timeout 5000ms exceeded.`
   - file: `tests/smoke/checkout-flow.spec.ts`
 
-### ⚠️ `e2e`
+### ❌ `e2e`
 
 | Metric | Count |
 |---|---|

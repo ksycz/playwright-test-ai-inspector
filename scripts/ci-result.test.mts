@@ -106,4 +106,39 @@ describe('CI result: one required check for the whole workflow', () => {
       assert.doesNotMatch(code, /working-directory: trusted/, file);
     }
   });
+
+  // The changes job's run_ci decides whether dep-gate runs, and installing jobs accept a skipped
+  // gate; ci-result decides the required check. Both scripts come from the base commit on a PR.
+  function jobCode(name: string): string {
+    const workflow = readFileSync('.github/workflows/playwright.yml', 'utf8');
+    const jobsSection = workflow.slice(workflow.indexOf('\njobs:\n'));
+    const block = jobsSection.split(/^(?=  [a-z][a-z-]*:$)/m).find((b) => new RegExp(`^  ${name}:$`, 'm').test(b));
+    assert.ok(block, `no ${name} job`);
+    return block.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
+  }
+  function trustedCheckout(code: string): string {
+    const step = code.split(/^(?=      - )/m).find((s) => /actions\/checkout@/.test(s) && /^\s+path: trusted$/m.test(s));
+    assert.ok(step, 'no checkout with path: trusted');
+    assert.match(step, /^\s+persist-credentials: false$/m);
+    return step;
+  }
+
+  it('CR-09: the changes job decides run_ci with the base branch\'s should-run-ci.mjs', () => {
+    const code = jobCode('changes');
+    assert.match(trustedCheckout(code), /^\s+ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}$/m);
+    assert.match(code, /^\s+node-version-file: trusted\/\.nvmrc$/m);
+    assert.match(code, /\| node trusted\/scripts\/should-run-ci\.mjs\)/);
+    assert.doesNotMatch(code, /node (?!trusted\/)\S*should-run-ci\.mjs/);
+    assert.doesNotMatch(code, /npm run/);
+  });
+
+  it('CR-10: "CI result" runs the base branch\'s ci-result.mjs on a pull request', () => {
+    const code = jobCode('ci-result');
+    // On push and schedule there is no PR: the commit being run is already the trusted ref.
+    assert.match(trustedCheckout(code), /^\s+ref: \$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.sha \}\}$/m);
+    assert.match(code, /^\s+node-version-file: trusted\/\.nvmrc$/m);
+    assert.match(code, /^\s+run: node trusted\/scripts\/ci-result\.mjs$/m);
+    assert.doesNotMatch(code, /node (?!trusted\/)\S*ci-result\.mjs/);
+    assert.doesNotMatch(code, /npm run/);
+  });
 });

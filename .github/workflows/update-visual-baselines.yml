@@ -34,7 +34,9 @@ jobs:
 
   # Same check as dep-gate in playwright.yml. A separate workflow cannot need that job, so it runs
   # here too, before anything is installed. On a labeled pull request it compares with the PR base;
-  # on a manual run it compares the chosen ref with the tip of the default branch.
+  # on a manual run it compares the chosen ref with the tip of the default branch. The gate's code
+  # comes from that same base commit, never from the checkout it judges, so a PR that changes the
+  # gate is judged by the base branch's version; its own unit tests run in playwright.yml's ai-unit.
   dep-gate:
     name: New dependency gate
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'update-visual-baselines'
@@ -55,15 +57,26 @@ jobs:
           git fetch --no-tags --depth=1 origin "${PR_BASE_SHA:-$DEFAULT_BRANCH}"
           echo "sha=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
 
+      # The gate's code, from the base commit above (the default branch on a manual run). The
+      # checkout above only supplies the package.json files, lockfiles and history it compares.
+      - name: Checkout trusted tooling (base branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.base.outputs.sha }}
+          path: trusted
+          persist-credentials: false
+
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version-file: .nvmrc
+          node-version-file: trusted/.nvmrc
 
       # No npm ci here: the gate uses only Node built-ins. The update job needs this one without
       # a status function, so it does not run when the gate fails or is skipped.
+      # node, not npm run: npm would read the script and .npmrc from the checkout being judged.
+      # The working directory stays that checkout, which is what the gate reads and diffs.
       - name: Check new dependencies
-        run: npm run analyze:deps -- --base ${{ steps.base.outputs.sha }}
+        run: node --experimental-strip-types trusted/ai/dep-gate/cli.mts --base ${{ steps.base.outputs.sha }}
 
   update:
     name: Regenerate baselines

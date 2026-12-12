@@ -551,7 +551,7 @@ GitHub Actions runs Playwright on every push to `main` and on pull requests:
 - **One required check:** the last job, **CI result**, passes only if every other job succeeded or was skipped on purpose, and `main` requires it. A failing suite, gate or provenance audit blocks the merge. On a pull request, the two scripts that decide the outcome, `scripts/should-run-ci.mjs` (whether the gate and test jobs run) and `scripts/ci-result.mjs` (this check), run from the base commit, checked out into `trusted/`, so a pull request cannot edit them to judge itself; a PR that changes them is judged by the base version, and their unit tests run on the PR's code in `ai-unit`. The other `scripts/should-run-*.mjs` scripts (browser suites, Renovate, mutation, test review) run from `trusted/` too, `run_ci` is written by its own step that runs only the trusted script, and each output is accepted only as `true` or `false`. GitHub still takes the workflow file itself from the pull request, so only a required code-owner review of `.github/` would close that gap, which a single-account repository cannot enforce.
 - **Only what a change can affect:** a docs-only pull request skips the test jobs; one that only changes `ai/` tooling skips the browser suites; mutation testing runs only when mutated code or tests change, and reuses earlier results (cached Stryker incremental file). The table is in [`docs/TESTING.md`](docs/TESTING.md#which-jobs-run). Suite jobs use the Playwright container image that matches the installed `@playwright/test` version, and they run with 2 workers. The gates and the Renovate versus Dependabot split are in [`docs/TESTING.md`](docs/TESTING.md).
 
-To run locally the way CI does (2 retries, a fresh dev server, a trace on each first retry), prefix a command with `CI=true`, for example `CI=true npm run test:smoke`. Stop `npm run dev` first: with `CI` set, the tests start their own server on port 5173.
+To run locally the way CI does (2 retries, a fresh dev server, a trace on each first retry, and a failed run when a test passes only on a retry), prefix a command with `CI=true`, for example `CI=true npm run test:smoke`. Stop `npm run dev` first: with `CI` set, the tests start their own server on port 5173.
 
 ### Dependency gate
 
@@ -654,7 +654,7 @@ The goal is not to replace engineers, but to reduce investigation time.
 
 ### Flaky Test Detector
 
-Reads Playwright's JSON results and separates **flaky** tests (failed, then passed on a retry) from **hard failures** (failed every attempt). Retries happen in CI, or locally with `CI=true`.
+Reads Playwright's JSON results and separates **flaky** tests (failed, then passed on a retry) from **hard failures** (failed every attempt). Retries happen in CI, or locally with `CI=true`; there a flaky test also fails the run (`failOnFlakyTests`), so the report tells you which tests to fix.
 
 After a run (reads `test-results/playwright-results.json`):
 

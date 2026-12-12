@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { invalidUser, sampleProduct, validUser } from '../data';
+import { invalidUser, validUser } from '../data';
 import { addProductAndOpenCart } from '../fixtures';
 import { CartPage, CheckoutPage, LoginPage } from '../pages';
 

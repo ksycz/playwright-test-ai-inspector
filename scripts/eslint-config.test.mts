@@ -43,7 +43,7 @@ describe('LINT: Playwright test lint gate', () => {
 
   it('LINT-05: a helper named expectSomething counts as an assertion', async () => {
     const rules = await rulesFor(
-      `${header}async function expectHome(p: any) { await expect(p).toHaveURL('/'); }\ntest('P0-M0-01: x', async ({ page }) => { await expectHome(page); });`,
+      `${header}import type { Page } from '@playwright/test';\nasync function expectHome(p: Page) { await expect(p).toHaveURL('/'); }\ntest('P0-M0-01: x', async ({ page }) => { await expectHome(page); });`,
     );
     assert.deepEqual(rules, []);
   });
@@ -69,6 +69,19 @@ describe('LINT: Playwright test lint gate', () => {
         },
       ],
     );
+  });
+
+  it('LINT-09: app code, AI tooling, scripts and root configs are linted too', async () => {
+    const files = ['app/src/sample.tsx', 'ai/shared/sample.mts', 'scripts/sample.mjs', 'tests/reporters/sample.ts', 'sample.config.ts'];
+    for (const filePath of files) {
+      assert.deepEqual(await rulesFor('const unused = 1;\n', filePath), ['@typescript-eslint/no-unused-vars'], filePath);
+    }
+  });
+
+  it('LINT-10: build output and reports are not linted', async () => {
+    for (const filePath of ['app/dist/assets/index.js', 'playwright-report/trace/index.js', 'reports/mutation/x.js']) {
+      assert.ok(await eslint.isPathIgnored(filePath), filePath);
+    }
   });
 
   it('LINT-06: a well-formed test passes', async () => {

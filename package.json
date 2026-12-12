@@ -21,7 +21,7 @@
     "test:headed": "sh scripts/playwright.sh test --headed",
     "test:ai": "node --experimental-strip-types --test 'ai/**/*.test.mts' 'app/**/*.test.mts' 'tests/reporters/**/*.test.mts' 'scripts/**/*.test.mts' scripts/mutation-spike/survivor.check.mts",
     "test:mutation": "stryker run",
-    "lint:tests": "eslint tests",
+    "lint": "eslint .",
     "analyze:failure": "node --experimental-strip-types ai/failure-analyzer/cli.mts",
     "analyze:report": "node --experimental-strip-types ai/failure-analyzer/report-cli.mts",
     "analyze:flaky": "node --experimental-strip-types ai/flaky-detector/cli.mts",

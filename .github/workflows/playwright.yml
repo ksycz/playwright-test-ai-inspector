@@ -354,10 +354,11 @@ jobs:
           npm audit --audit-level=high
           npm audit --audit-level=high --prefix app
 
-      # Fails on Playwright tests that can pass without checking anything (no assertion,
-      # un-awaited web-first assertion, assertion inside an if) and on test.only / fixed waits.
-      - name: Lint Playwright tests
-        run: npm run lint:tests
+      # Lints the whole repo. Fails on Playwright tests that can pass without checking anything
+      # (no assertion, un-awaited web-first assertion, assertion inside an if), on test.only /
+      # fixed waits, and on unused eslint-disable comments.
+      - name: Lint
+        run: npm run lint
 
       - name: Run analyzer unit tests
         run: npm run test:ai

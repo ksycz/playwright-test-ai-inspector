@@ -565,6 +565,8 @@ A new package fails when any of these are true:
 
 The failure line names the file, the package, and the rule.
 
+`npm ci` installs from the lockfiles, not from `package.json`, so the gate also compares `package-lock.json` and `app/package-lock.json` with the same ref. Every new or changed entry must have a `resolved` URL that is https on `registry.npmjs.org` and an `integrity` hash, the same rules [lockfile-lint](https://github.com/lirantal/lockfile-lint) applies. A failure names the lockfile and the entry, for example `package-lock.json: node_modules/lodash: resolved "https://evil.example.com/…" is not an https URL on registry.npmjs.org`. New entries that pass, such as new transitive packages, are listed under `New lockfile packages to review` so a reviewer sees them; they do not fail the gate.
+
 **See a pass** (no network when nothing is new):
 
 ```bash
@@ -588,13 +590,13 @@ Dependency gate failed:
 package.json: not-a-real-package-xyz: package was not found on the npm registry
 ```
 
-**Run the offline unit tests** (unknown package, too young, too few downloads, version bump ignored):
+**Run the offline unit tests** (unknown package, too young, too few downloads, version bump ignored, lockfile host, https and integrity):
 
 ```bash
 node --experimental-strip-types --test ai/dep-gate/gate.test.mts
 ```
 
-On a pull request, the **New dependency gate** job runs the same command against the PR base commit. It installs nothing first: the gate needs only Node, so a new package is judged before anything downloads it. Every job that runs `npm ci` waits for the gate and starts only when it passed or was skipped (pushes to `main`, the nightly run, docs-only pull requests), so this workflow never installs a package the gate rejected. Pushes to `main` still run the audit, and they do not run the new-package check.
+On a pull request, the **New dependency gate** job runs the same command against the PR base commit. It installs nothing first: the gate needs only Node, so a new package is judged before anything downloads it. Every job that runs `npm ci` waits for the gate and starts only when it passed or was skipped (pushes to `main`, the nightly run, docs-only pull requests), so this workflow never installs a package the gate rejected. The `Update visual baselines` workflow runs the same gate in its own job before it installs anything (against the PR base, or the default branch on a manual run). Pushes to `main` still run the audit, and they do not run the new-package check.
 
 **Install scripts are off everywhere.** A malicious package usually acts through a `preinstall`/`postinstall` script, which runs during `npm install`. No dependency in this repo needs one, so every CI job runs `npm ci --ignore-scripts`, and `.npmrc` (root and `app/`) sets `ignore-scripts=true` for local installs too. This matters because the test jobs install dependencies at the same time as the gate runs: without it, a bad package's script would run in those jobs before the gate failed the PR. `npm run <script>` still works; only package install scripts and pre/post hooks are skipped.
 

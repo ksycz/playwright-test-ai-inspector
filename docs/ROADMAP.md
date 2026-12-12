@@ -2731,6 +2731,13 @@ Trade-off: Renovate needs the Mend Renovate GitHub App installed on the repo (fr
 | P9-M1-03 | Package younger than threshold → fail |
 | P9-M1-04 | Version bump of existing dep → not treated as new |
 | P9-M1-05 | Weekly downloads below threshold → fail with name |
+| P9-M1-06 | Unchanged lockfile → pass, no new packages listed (added 2026-12-12) |
+| P9-M1-07 | Lockfile entry whose `resolved` host was swapped → fail with entry (added 2026-12-12) |
+| P9-M1-08 | Lookalike registry host → fail (added 2026-12-12) |
+| P9-M1-09 | `http:` resolved URL → fail (added 2026-12-12) |
+| P9-M1-10 | Changed lockfile entry without `integrity` → fail with entry (added 2026-12-12) |
+| P9-M1-11 | New transitive package from the registry → pass and listed (added 2026-12-12) |
+| P9-M1-12 | Root, workspace-link and bundled entries are exempt; a missing base lockfile makes every entry new (added 2026-12-12) |
 
 ### Acceptance criteria
 
@@ -2748,6 +2755,7 @@ Trade-off: Renovate needs the Mend Renovate GitHub App installed on the repo (fr
 - Registry access is injected (`lookup`) so unit tests never call npm. The CLI uses the real registry.
 - A package is new when its name is absent from that manifest's `dependencies`, `devDependencies`, and `optionalDependencies` on the base ref.
 - Audit runs on pushes (`ai-unit`) and on pull requests (`dep-gate`). The new-package check runs on pull requests only, because it needs a base ref.
+  - *Current state (2026-12-12):* `npm audit` runs only in `ai-unit`, on pushes and pull requests; `dep-gate` no longer runs it (P9-M4 put the audit in one job). `dep-gate` runs the new-package check and, since 2026-12-12, the lockfile check.
 
 **Deviations:**
 - Added P9-M1-05. The milestone scope requires a weekly-download floor, and the original table only listed existence, age, and version bumps.
@@ -3509,6 +3517,7 @@ No new phase: a review of what the first thirteen phases left open, guided by th
 
 | Date | Change |
 |---|---|
+| 2026-12-12 | Supply chain: the dependency gate now also checks `package-lock.json` and `app/package-lock.json`. Every new or changed entry needs an https `resolved` URL on `registry.npmjs.org` and an `integrity` hash (the rules lockfile-lint applies), so a lockfile-only change can no longer swap a tarball or add an unchecked transitive package; new entries that pass are listed in the log for the reviewer (`P9-M1-06`…`P9-M1-12`). The `Update visual baselines` workflow runs the same gate before its `npm ci` (`CR-07`). The P9-M1 note that `dep-gate` runs `npm audit` is corrected: only `ai-unit` does |
 | 2026-12-12 | Supply chain: every job that runs `npm ci` now waits for the dependency gate (`needs: dep-gate`) and runs only when it passed or was skipped. Until now they installed in parallel with it, so a package the gate rejected was still installed and could run when a test imported it. `CR-06` checks the workflow |
 | 2026-11-10 | Lint rule: `playwright/valid-title` fails a test whose title doesn't start with an ID (`P2-M6-05: …`); `LINT-07` covers it |
 | 2026-11-10 | Test IDs: ten tests without an ID now have `P2-M6-05`…`P2-M6-14` and the second `P5-M4-04` became `P5-M4-06`; the three fixture tests in `fixtures.spec.ts` had no suite tag, so no CI suite ran them, and are now `@smoke` |

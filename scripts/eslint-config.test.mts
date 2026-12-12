@@ -54,6 +54,23 @@ describe('LINT: Playwright test lint gate', () => {
     assert.deepEqual(await rulesFor(`${header}test('P2-M6-05: has an id', ${body});`), []);
   });
 
+  it('LINT-08: an eslint-disable comment that suppresses nothing fails', async () => {
+    // Built by concatenation so this file holds no directive the suppression check would count.
+    const directive = 'eslint-' + 'disable-next-line playwright/no-wait-for-timeout';
+    const code = `${header}test('P0-M0-01: x', async ({ page }) => {\n  // ${directive}\n  await expect(page).toHaveURL('/');\n});`;
+    const [result] = await eslint.lintText(code, { filePath: 'tests/e2e/sample.spec.ts' });
+    // ESLint's default only warns, and a warning doesn't fail `eslint`; severity 2 is an error.
+    assert.deepEqual(
+      result!.messages.map((message) => ({ severity: message.severity, message: message.message })),
+      [
+        {
+          severity: 2,
+          message: "Unused eslint-disable directive (no problems were reported from 'playwright/no-wait-for-timeout').",
+        },
+      ],
+    );
+  });
+
   it('LINT-06: a well-formed test passes', async () => {
     const rules = await rulesFor(
       `${header}test('P0-M0-01: x', async ({ page }) => { await page.goto('/'); await expect(page.getByRole('heading')).toBeVisible(); });`,

@@ -5,6 +5,11 @@ import tseslint from 'typescript-eslint';
 
 export default [
   {
+    // A disable comment that no longer suppresses anything fails lint, so stale ones get removed.
+    // noInlineConfig stays off: some disables are legitimate.
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+  },
+  {
     files: ['tests/**/*.ts'],
     ignores: ['tests/reporters/**'],
     languageOptions: { parser: tseslint.parser },

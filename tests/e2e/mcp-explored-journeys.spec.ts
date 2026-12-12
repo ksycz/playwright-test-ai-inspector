@@ -39,7 +39,7 @@ async function placeTwoProductOrder(page: Page) {
   await loginPage.login(validUser.username, validUser.password);
   await expect(page).toHaveURL('/checkout');
   await checkoutPage.fillForm(validCheckoutDetails);
-  await checkoutPage.placeOrder({ waitForConfirmation: true });
+  await checkoutPage.placeOrder();
 }
 
 test.describe('@e2e MCP-explored journeys', () => {
@@ -60,7 +60,7 @@ test.describe('@e2e MCP-explored journeys', () => {
     await expect(checkoutPage.orderSummary.getByText(expectedTotal)).toBeVisible();
 
     await checkoutPage.fillForm(validCheckoutDetails);
-    await checkoutPage.placeOrder({ waitForConfirmation: true });
+    await checkoutPage.placeOrder();
 
     const orderDetails = page.getByRole('region', { name: 'Order details' });
     await expect(orderConfirmationPage.heading).toBeVisible();
@@ -148,7 +148,7 @@ test.describe('@e2e MCP-explored journeys', () => {
     await loginWithProductInCart(page);
     await checkoutPage.goto();
     await checkoutPage.fillForm({ ...validCheckoutDetails, name: '   ' });
-    await checkoutPage.placeOrder();
+    await checkoutPage.placeOrder({ waitForConfirmation: false });
 
     await expect(checkoutPage.validationError('Name is required')).toBeVisible();
     await expect(page).toHaveURL('/checkout');
@@ -172,7 +172,7 @@ test.describe('@e2e MCP-explored journeys', () => {
     await expect(summaryLine).toContainText(lineSubtotal);
 
     await checkoutPage.fillForm(validCheckoutDetails);
-    await checkoutPage.placeOrder({ waitForConfirmation: true });
+    await checkoutPage.placeOrder();
 
     const orderLine = page
       .getByRole('region', { name: 'Order details' })

@@ -105,4 +105,11 @@ describe('SUPP: suppression comments added by a pull request', () => {
     assert.match(template, /Suppression added:/);
     assert.equal(check(added, template).status, 1);
   });
+  it('SUPP-13: the line needs a reason between the file and ", approved by"', () => {
+    assert.equal(check(added, 'Suppression added: app/src/a.ts, approved by ksycz').status, 1);
+    assert.equal(check(added, 'Suppression added: app/src/a.ts \t , approved by ksycz').status, 1);
+    assert.equal(check(added, 'Suppression added: `app/src/a.ts`, approved by ksycz').status, 1);
+    assert.equal(check(added, 'Suppression added: (`app/src/a.ts`), approved by ksycz').status, 1);
+    assert.equal(check(added, 'Suppression added: app/src/a.ts broken upstream type, approved by ksycz').status, 0);
+  });
 });

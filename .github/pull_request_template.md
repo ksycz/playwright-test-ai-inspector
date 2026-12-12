@@ -16,7 +16,7 @@ npm run setup
 
 <!-- The exact commands to run and what you should see. Name the suite that covers the change (test:smoke, test:e2e, test:api, test:visual, test:ai) and any manual step in npm run dev. -->
 
-<!-- If this PR adds an eslint-disable, @ts-ignore or @ts-expect-error comment, the "New suppression comments" check fails until a code owner has reviewed it and this description has one line per file, in this format:
+<!-- If this PR adds an eslint-disable, @ts-ignore or @ts-expect-error comment, the "New suppression comments" check fails until a code owner has reviewed it and this description has one line per file, with the reason after the file, in this format:
 Suppression added: <file> <what and why>, approved by <name>
 -->
 

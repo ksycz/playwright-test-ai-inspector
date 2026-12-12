@@ -43,7 +43,7 @@ The dependency gate (`npm run analyze:deps`) runs before any install and require
 
 ## Suppressions
 
-Fix the cause instead of adding `eslint-disable`, `@ts-ignore` or `@ts-expect-error`. The "New suppression comments" check fails a PR that adds one, unless a code owner has reviewed it and the description has a line per file: `Suppression added: <file> <what and why>, approved by <name>`. Add the line only after the human has approved the suppression.
+Fix the cause instead of adding `eslint-disable`, `@ts-ignore` or `@ts-expect-error`. The "New suppression comments" check fails a PR that adds one, unless a code owner has reviewed it and the description has a line per file: `Suppression added: <file> <what and why>, approved by <name>`. The reason after the file is required; a line without one approves nothing. Add the line only after the human has approved the suppression.
 
 ## Checks before you push
 

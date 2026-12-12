@@ -2,7 +2,8 @@ name: Suppression comments
 
 # Its own workflow so that editing the PR description re-runs only this check. In playwright.yml an
 # "edited" trigger would either re-run every suite or, with them skipped, let a new "CI result" run
-# report success over a red one. Add "New suppression comments" to the main ruleset's required checks.
+# report success over a red one. It is not a required check yet: until "New suppression comments" is
+# added to the main ruleset, a red result doesn't block a merge.
 on:
   pull_request:
     # "edited" re-runs it when the description changes, so adding a "Suppression added" line clears it.

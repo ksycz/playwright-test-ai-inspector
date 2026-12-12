@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
  * approved, so a new suppression needs a person's attention; exit 0 otherwise.
  *
  * A suppression is approved when the PR description (PR_BODY, set by CI from the event payload)
- * has a line naming its file, in the format quality-golden-path uses:
+ * has a line naming its file, then a reason, in the format quality-golden-path uses:
  *   Suppression added: <file> <what and why>, approved by <name>
  * The line records who approved it and why; nothing checks who wrote it.
  */
@@ -37,25 +37,33 @@ for (const text of readFileSync(0, 'utf8').split('\n')) {
   }
 }
 
-// "Suppression added: <what and why>, approved by <name>", with text before "approved by" and a
-// name after it. \r because descriptions edited on GitHub use CRLF line endings.
-const APPROVAL = /^\s*Suppression added:\s*(\S.*\S),\s*approved by\s+\S.*$/;
+// "Suppression added: <file> <what and why>, approved by <name>", with a name after "approved by".
+// The greedy (.*) keeps everything before the last ", approved by". \r? because descriptions
+// edited on GitHub use CRLF line endings.
+const APPROVAL = /^\s*Suppression added:(.*),\s*approved by\s+\S.*$/;
 const approvals = (process.env.PR_BODY ?? '')
   .split(/\r?\n/)
-  .filter((text) => APPROVAL.test(text));
+  .map((text) => ({ text: text.trim(), what: APPROVAL.exec(text)?.[1] }))
+  .filter(({ what }) => what !== undefined);
 
 // The file has to appear as a whole path: "app/src/a.ts" doesn't approve "app/src/a.tsx" or
-// "src/a.ts", and "app/src/data.ts" doesn't approve "app/src/a.ts".
+// "old/app/src/a.ts", and "app/src/data.ts" doesn't approve "app/src/a.ts". Between the path and
+// ", approved by" there has to be a reason with at least one letter or digit.
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const approvedBy = (file) => {
   const path = new RegExp(`(^|[\\s\`'"(])${escape(file)}($|[\\s\`'"),:;])`);
-  return approvals.find((text) => path.test(text.replace(/^\s*Suppression added:/, ' ')));
+  return approvals.find(({ what }) => {
+    const match = path.exec(what);
+    if (!match) return false;
+    // Whitespace, a closing quote or bracket alone is not a reason.
+    return /\w/.test(what.slice(match.index + match[0].length));
+  })?.text;
 };
 
 const unapproved = found.filter(({ file }) => !approvedBy(file));
 for (const { file, entry } of found) {
   const approval = approvedBy(file);
-  console.log(approval ? `${entry}\n  approved: ${approval.trim()}` : entry);
+  console.log(approval ? `${entry}\n  approved: ${approval}` : entry);
 }
 if (unapproved.length > 0) {
   console.log(`This pull request adds ${unapproved.length} unapproved suppression comment(s).`);

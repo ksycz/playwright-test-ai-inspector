@@ -1,0 +1,8 @@
+# Files that decide what CI checks, how tests run and what agents are told.
+# A change to any of them asks for the code owner's review.
+/eslint.config.mjs @ksycz
+/playwright.config.ts @ksycz
+/.github/ @ksycz
+/AGENTS.md @ksycz
+/CLAUDE.md @ksycz
+/scripts/check-suppressions.mjs @ksycz

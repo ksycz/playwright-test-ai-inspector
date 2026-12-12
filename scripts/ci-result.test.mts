@@ -75,7 +75,7 @@ describe('CI result: one required check for the whole workflow', () => {
     const gate = jobs.find(({ job }) => job === 'dep-gate');
     assert.ok(gate, jobs.map(({ job }) => job).join(', '));
     assert.equal(gate.installs, false);
-    assert.match(gate.body, /npm run analyze:deps -- --base /);
+    assert.match(gate.body, /ai\/dep-gate\/cli\.mts --base /);
     const installers = jobs.filter(({ installs }) => installs);
     assert.ok(installers.length >= 1);
     // The gate is never skipped here, so a plain needs (implicit success()) fails closed.
@@ -83,5 +83,26 @@ describe('CI result: one required check for the whole workflow', () => {
       ({ needs, condition }) => !/\bdep-gate\b/.test(needs) || /skipped|always\(\)|cancelled\(\)/.test(condition),
     );
     assert.deepEqual(wrong.map(({ job }) => job), []);
+  });
+
+  it('CR-08: each dependency gate runs the base branch\'s gate code against the PR checkout', () => {
+    for (const file of ['.github/workflows/playwright.yml', '.github/workflows/update-visual-baselines.yml']) {
+      const workflow = readFileSync(file, 'utf8');
+      const jobsSection = workflow.slice(workflow.indexOf('\njobs:\n'));
+      const gate = jobsSection.split(/^(?=  [a-z][a-z-]*:$)/m).find((block) => /^  dep-gate:$/m.test(block));
+      assert.ok(gate, `${file}: no dep-gate job`);
+      const code = gate.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
+      const steps = code.split(/^(?=      - )/m);
+      // A second checkout of the base commit, in its own folder, without the job's token.
+      const trusted = steps.find((step) => /actions\/checkout@/.test(step) && /^\s+path: trusted$/m.test(step));
+      assert.ok(trusted, `${file}: no checkout with path: trusted`);
+      assert.match(trusted, /^\s+ref: \$\{\{ (github\.event\.pull_request\.base\.sha|steps\.base\.outputs\.sha) \}\}$/m, file);
+      assert.match(trusted, /^\s+persist-credentials: false$/m, file);
+      // The gate runs from the trusted copy with node directly: npm run would read the PR's package.json and .npmrc.
+      assert.match(code, /node --experimental-strip-types trusted\/ai\/dep-gate\/cli\.mts --base /, file);
+      assert.doesNotMatch(code, /npm run analyze:deps/, file);
+      assert.doesNotMatch(code, /(?<!trusted\/)ai\/dep-gate\/cli\.mts/, file);
+      assert.doesNotMatch(code, /working-directory: trusted/, file);
+    }
   });
 });

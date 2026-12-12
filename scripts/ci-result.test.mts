@@ -99,6 +99,7 @@ describe('CI result: one required check for the whole workflow', () => {
       assert.match(trusted, /^\s+ref: \$\{\{ (github\.event\.pull_request\.base\.sha|steps\.base\.outputs\.sha) \}\}$/m, file);
       assert.match(trusted, /^\s+persist-credentials: false$/m, file);
       // The gate runs from the trusted copy with node directly: npm run would read the PR's package.json and .npmrc.
+      assert.match(code, /^\s+node-version-file: trusted\/\.nvmrc$/m, file);
       assert.match(code, /node --experimental-strip-types trusted\/ai\/dep-gate\/cli\.mts --base /, file);
       assert.doesNotMatch(code, /npm run analyze:deps/, file);
       assert.doesNotMatch(code, /(?<!trusted\/)ai\/dep-gate\/cli\.mts/, file);

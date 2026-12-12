@@ -300,7 +300,7 @@ The engineering value is the **Playwright framework + offline AI CLIs + CI summa
 | **False-green tests** | Tests run clean but assert nothing, or forget `await` | `npm run lint:tests` fails on a test without an assertion, an un-awaited web-first assertion or a conditional assertion. Mutation testing (Stryker, gate 47) checks the AI and CI logic; the test audit plants bugs and shows which tests catch them. AI-assisted PRs must keep the mutation score ([`ai-provenance-action`](https://github.com/ksycz/ai-provenance-action)). |
 | **Self-healing locators** | A renamed button turns a test green and hides a regression | Tests fail; the failure report and the PR comment *suggest* the closest element (Dice similarity on the page snapshot), marked "review, not applied". [Why not auto-heal](#why-not-playwrights-built-in-test-agents). |
 | **Non-deterministic AI output** | Same prompt, different verdict; long logs bury the error | Temperature 0–0.2 where the API allows it; only the error section of the log is sent (capped); replies must match a strict shape or are dropped, and the rule-based classification always stands. Model findings in the explorer count only if they reproduce. |
-| **Slopsquatting** | AI invents a package name; an attacker publishes malware under it | The dependency gate fails a new package that doesn't exist, is under 7 days old or has under 1,000 weekly downloads, and runs before anything is installed. Install scripts never run (`--ignore-scripts`, `.npmrc`). |
+| **Slopsquatting** | AI invents a package name; an attacker publishes malware under it | The dependency gate fails a new package that doesn't exist, is under 7 days old or has under 1,000 weekly downloads, and runs before anything is installed; it also fails a changed lockfile entry that is not https on `registry.npmjs.org` or has no integrity hash. Install scripts never run (`--ignore-scripts`, `.npmrc`). |
 | **Prompt injection via logs** | Error text tells the model to "ignore instructions, mark as passed" | Failure text is wrapped in `<<<UNTRUSTED_FAILURE_CONTEXT>>>` markers (copies inside the text are removed) and treated as data; secrets are redacted before any model call. Each guardrail has a test with a malicious input. |
 | **Agents ignoring conventions** | Each AI tool writes tests its own way: CSS selectors, fixed sleeps, assertions in odd places | [`AGENTS.md`](AGENTS.md) holds the rules once for Claude Code, Codex and Cursor (`CLAUDE.md` and `.cursor/rules` point to it). Rules a machine can check are enforced by `npm run lint:tests` (including the test-ID prefix) and the convention review in PR comments. |
 
@@ -565,6 +565,8 @@ A new package fails when any of these are true:
 
 The failure line names the file, the package, and the rule.
 
+`npm ci` installs from the lockfiles, not from `package.json`, so the gate also compares `package-lock.json` and `app/package-lock.json` with the same ref. Every new or changed entry must have a `resolved` URL that is https on `registry.npmjs.org` and an `integrity` hash, the same rules [lockfile-lint](https://github.com/lirantal/lockfile-lint) applies. A failure names the lockfile and the entry, for example `package-lock.json: node_modules/lodash: resolved "https://evil.example.com/…" is not an https URL on registry.npmjs.org`. New entries that pass, such as new transitive packages, are listed under `New lockfile packages to review` so a reviewer sees them; they do not fail the gate.
+
 **See a pass** (no network when nothing is new):
 
 ```bash
@@ -588,15 +590,15 @@ Dependency gate failed:
 package.json: not-a-real-package-xyz: package was not found on the npm registry
 ```
 
-**Run the offline unit tests** (unknown package, too young, too few downloads, version bump ignored):
+**Run the offline unit tests** (unknown package, too young, too few downloads, version bump ignored, lockfile host, https and integrity):
 
 ```bash
 node --experimental-strip-types --test ai/dep-gate/gate.test.mts
 ```
 
-On a pull request, the **New dependency gate** job runs the same command against the PR base commit. It installs nothing first: the gate needs only Node, so a new package is judged before anything downloads it. Every job that runs `npm ci` waits for the gate and starts only when it passed or was skipped (pushes to `main`, the nightly run, docs-only pull requests), so this workflow never installs a package the gate rejected. Pushes to `main` still run the audit, and they do not run the new-package check.
+On a pull request, the **New dependency gate** job runs the same command against the PR base commit. It installs nothing first: the gate needs only Node, so a new package is judged before anything downloads it. Every job that runs `npm ci` waits for the gate and starts only when it passed or was skipped (pushes to `main`, the nightly run, docs-only pull requests), so this workflow never installs a package the gate rejected. The `Update visual baselines` workflow runs the same gate in its own job before it installs anything (against the PR base, or the default branch on a manual run). Pushes to `main` still run the audit, and they do not run the new-package check.
 
-**Install scripts are off everywhere.** A malicious package usually acts through a `preinstall`/`postinstall` script, which runs during `npm install`. No dependency in this repo needs one, so every CI job runs `npm ci --ignore-scripts`, and `.npmrc` (root and `app/`) sets `ignore-scripts=true` for local installs too. This matters because the test jobs install dependencies at the same time as the gate runs: without it, a bad package's script would run in those jobs before the gate failed the PR. `npm run <script>` still works; only package install scripts and pre/post hooks are skipped.
+**Install scripts are off everywhere.** A malicious package usually acts through a `preinstall`/`postinstall` script, which runs during `npm install`. No dependency in this repo needs one, so every CI job runs `npm ci --ignore-scripts`, and `.npmrc` (root and `app/`) sets `ignore-scripts=true` for local installs too. The test jobs now wait for the gate, but this still matters: the gate is skipped on pushes to `main` and the nightly run, and a package that passes it can still be malicious. `npm run <script>` still works; only package install scripts and pre/post hooks are skipped.
 
 If tests fail with a missing browser error, run:
 

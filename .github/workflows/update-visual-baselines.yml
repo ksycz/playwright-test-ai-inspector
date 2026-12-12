@@ -32,9 +32,42 @@ jobs:
           version="$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+  # Same check as dep-gate in playwright.yml. A separate workflow cannot need that job, so it runs
+  # here too, before anything is installed. On a labeled pull request it compares with the PR base;
+  # on a manual run it compares the chosen ref with the tip of the default branch.
+  dep-gate:
+    name: New dependency gate
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'update-visual-baselines'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch base
+        id: base
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git fetch --no-tags --depth=1 origin "${PR_BASE_SHA:-$DEFAULT_BRANCH}"
+          echo "sha=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+
+      # No npm ci here: the gate uses only Node built-ins. The update job needs this one without
+      # a status function, so it does not run when the gate fails or is skipped.
+      - name: Check new dependencies
+        run: npm run analyze:deps -- --base ${{ steps.base.outputs.sha }}
+
   update:
     name: Regenerate baselines
-    needs: playwright-version
+    needs: [playwright-version, dep-gate]
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble

@@ -61,4 +61,27 @@ describe('CI result: one required check for the whole workflow', () => {
     );
     assert.deepEqual(wrong.map(({ job }) => job), []);
   });
+  it('CR-07: the visual-baselines workflow runs the dependency gate before it installs anything', () => {
+    const workflow = readFileSync('.github/workflows/update-visual-baselines.yml', 'utf8');
+    const jobsSection = workflow.slice(workflow.indexOf('\njobs:\n'));
+    const blocks = jobsSection.split(/^(?=  [a-z][a-z-]*:$)/m).slice(1);
+    const jobs = blocks.map((block) => ({
+      job: block.match(/^  ([a-z-]+):$/m)![1]!,
+      needs: block.match(/^    needs: (.+)$/m)?.[1] ?? '',
+      condition: block.match(/^    if: (.+)$/m)?.[1] ?? '',
+      installs: /^(?!\s*#).*\bnpm ci\b/m.test(block),
+      body: block,
+    }));
+    const gate = jobs.find(({ job }) => job === 'dep-gate');
+    assert.ok(gate, jobs.map(({ job }) => job).join(', '));
+    assert.equal(gate.installs, false);
+    assert.match(gate.body, /npm run analyze:deps -- --base /);
+    const installers = jobs.filter(({ installs }) => installs);
+    assert.ok(installers.length >= 1);
+    // The gate is never skipped here, so a plain needs (implicit success()) fails closed.
+    const wrong = installers.filter(
+      ({ needs, condition }) => !/\bdep-gate\b/.test(needs) || /skipped|always\(\)|cancelled\(\)/.test(condition),
+    );
+    assert.deepEqual(wrong.map(({ job }) => job), []);
+  });
 });

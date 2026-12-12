@@ -32,7 +32,13 @@ export type RegistryLookupResult =
 
 export type RegistryLookup = (name: string) => Promise<RegistryLookupResult>;
 
-export type DependencyRule = 'not-found' | 'too-young' | 'low-downloads' | 'registry-error';
+export type DependencyRule =
+  | 'not-found'
+  | 'too-young'
+  | 'low-downloads'
+  | 'registry-error'
+  | 'lockfile-resolved'
+  | 'lockfile-integrity';
 
 export type DependencyViolation = {
   manifest: string;
@@ -157,4 +163,102 @@ export async function gateNewDependencies(input: {
   }
 
   return { ok: violations.length === 0, violations };
+}
+
+/**
+ * npm ci installs what package-lock.json says, not what package.json says, so a pull request
+ * that edits only a lockfile (a new transitive package, or a `resolved` URL pointed at another
+ * host) never reaches gateNewDependencies. This check covers that gap.
+ *
+ * Prior art: lockfile-lint (https://github.com/lirantal/lockfile-lint) validates allowed hosts,
+ * https and integrity for every lockfile entry. We apply the same three rules, without adding it
+ * as a dependency, to entries that are new or changed against the base.
+ */
+export const ALLOWED_REGISTRY_HOST = 'registry.npmjs.org';
+
+export type LockfileEntry = {
+  name?: string;
+  version?: string;
+  resolved?: string;
+  integrity?: string;
+  link?: boolean;
+  inBundle?: boolean;
+  [field: string]: unknown;
+};
+
+export type Lockfile = {
+  lockfileVersion?: number;
+  packages?: Record<string, LockfileEntry>;
+};
+
+export type LockfilePair = {
+  label: string;
+  base: Lockfile;
+  head: Lockfile;
+};
+
+export type LockfileCheckResult = GateResult & {
+  /** New lockfile entries that passed, listed for the reviewer. */
+  newPackages: string[];
+};
+
+function isAllowedResolved(resolved: unknown): boolean {
+  if (typeof resolved !== 'string') return false;
+  let url: URL;
+  try {
+    url = new URL(resolved);
+  } catch {
+    return false;
+  }
+  return url.protocol === 'https:' && url.hostname === ALLOWED_REGISTRY_HOST;
+}
+
+function packageNameFromKey(key: string, entry: LockfileEntry): string {
+  if (typeof entry.name === 'string') return entry.name;
+  const marker = 'node_modules/';
+  return key.slice(key.lastIndexOf(marker) + marker.length);
+}
+
+export function checkLockfileChanges(pairs: LockfilePair[]): LockfileCheckResult {
+  const violations: DependencyViolation[] = [];
+  const newPackages: string[] = [];
+
+  for (const pair of pairs) {
+    const basePackages = pair.base.packages ?? {};
+    const headPackages = pair.head.packages ?? {};
+
+    for (const key of Object.keys(headPackages).sort()) {
+      const entry = headPackages[key]!;
+      // The root entry ("") is the project itself; it changes with every package.json edit.
+      // Workspace links point at a local folder, and bundled packages ship inside their parent's
+      // tarball, so npm ci downloads neither and the lockfile has no resolved/integrity for them.
+      if (key === '' || entry.link === true || entry.inBundle === true) continue;
+
+      const baseEntry = Object.hasOwn(basePackages, key) ? basePackages[key] : undefined;
+      if (baseEntry !== undefined && JSON.stringify(baseEntry) === JSON.stringify(entry)) continue;
+
+      const before = violations.length;
+      if (!isAllowedResolved(entry.resolved)) {
+        const shown = typeof entry.resolved === 'string' ? `"${entry.resolved}"` : 'missing';
+        violations.push(
+          violation(
+            pair.label,
+            key,
+            'lockfile-resolved',
+            `resolved ${shown} is not an https URL on ${ALLOWED_REGISTRY_HOST}`,
+          ),
+        );
+      }
+      if (typeof entry.integrity !== 'string' || entry.integrity === '') {
+        violations.push(violation(pair.label, key, 'lockfile-integrity', 'integrity is missing'));
+      }
+
+      if (baseEntry === undefined && violations.length === before) {
+        const version = typeof entry.version === 'string' ? entry.version : 'unknown';
+        newPackages.push(`${pair.label}: ${packageNameFromKey(key, entry)}@${version} (${key})`);
+      }
+    }
+  }
+
+  return { ok: violations.length === 0, violations, newPackages };
 }

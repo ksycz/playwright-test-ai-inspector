@@ -46,6 +46,7 @@
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/tap-runner": "^10.1.1",
     "@types/node": "^26.0.0",
+    "ajv": "^8.20.0",
     "eslint": "^10.14.0",
     "eslint-plugin-playwright": "^2.12.2",
     "eslint-plugin-react-hooks": "^7.1.1",

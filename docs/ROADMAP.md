@@ -2209,6 +2209,7 @@ Add a dedicated `@api` suite using Playwright `request` (no browser UI required 
 | P5-M3-02 | Each product has required fields and unique slugs |
 | P5-M3-03 | Featured/home subset (if exposed) matches contract rules |
 | P5-M3-04 | ~~404 for missing API resource~~ (removed: folded into P5-M4-02, which now also checks the JSON content-type) |
+| P5-M3-05 | Runtime schema check names the field when a product is missing it or has the wrong type |
 
 ### Implementation scope
 

@@ -1,15 +1,8 @@
+// The "API" is static JSON that Vite serves from app/public/api/; there is no backend.
+// These tests cover the HTTP contract only: response shape (checked at runtime against
+// product.schema.json), status codes and content type. They do not cover business logic.
 import { expect, test } from '@playwright/test';
-
-interface ApiProduct {
-  slug: string;
-  name: string;
-  category: string;
-  shortDescription: string;
-  fullDescription: string;
-  price: number;
-  image: string;
-  featured?: boolean;
-}
+import { expectProducts, productSchemaErrors } from './productSchema';
 
 function isHtmlBody(body: string): boolean {
   const trimmed = body.trimStart().toLowerCase();
@@ -25,8 +18,8 @@ test.describe('@api Product catalogue API', () => {
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type'] ?? '').toMatch(/application\/json/);
 
-    const products = (await response.json()) as ApiProduct[];
-    expect(Array.isArray(products)).toBeTruthy();
+    const products: unknown = await response.json();
+    expectProducts(products);
     expect(products.length).toBeGreaterThanOrEqual(1);
   });
 
@@ -34,7 +27,8 @@ test.describe('@api Product catalogue API', () => {
     const response = await request.get('/api/products.json');
     expect(response.status()).toBe(200);
 
-    const products = (await response.json()) as ApiProduct[];
+    const products: unknown = await response.json();
+    expectProducts(products);
     const slugs = products.map((product) => product.slug);
 
     for (const product of products) {
@@ -45,7 +39,8 @@ test.describe('@api Product catalogue API', () => {
       expect(product.fullDescription.length).toBeGreaterThan(0);
       expect(product.image.length).toBeGreaterThan(0);
       expect(product.image.startsWith('/images/products/')).toBeTruthy();
-      expect(product.image).toMatch(/\.(svg|png|jpe?g|webp)$/i);      expect(typeof product.price).toBe('number');
+      expect(product.image).toMatch(/\.(svg|png|jpe?g|webp)$/i);
+      expect(typeof product.price).toBe('number');
       expect(Number.isNaN(product.price)).toBeFalsy();
       expect(product.price).toBeGreaterThanOrEqual(0);
     }
@@ -63,8 +58,10 @@ test.describe('@api Product catalogue API', () => {
     expect(featuredResponse.status()).toBe(200);
     expect(featuredResponse.headers()['content-type'] ?? '').toMatch(/application\/json/);
 
-    const products = (await allResponse.json()) as ApiProduct[];
-    const featured = (await featuredResponse.json()) as ApiProduct[];
+    const products: unknown = await allResponse.json();
+    const featured: unknown = await featuredResponse.json();
+    expectProducts(products);
+    expectProducts(featured);
 
     expect(featured.length).toBeGreaterThanOrEqual(1);
     expect(featured.every((product) => product.featured === true)).toBeTruthy();
@@ -78,6 +75,25 @@ test.describe('@api Product catalogue API', () => {
     expect(featured.map((product) => product.slug).sort()).toEqual(
       featuredFromCatalogue.map((product) => product.slug).sort(),
     );
+  });
+
+  test('P5-M3-05: schema check names the field when a product is missing it or has the wrong type', async ({
+    request,
+  }) => {
+    const response = await request.get('/api/products.json');
+    const products: unknown = await response.json();
+    expectProducts(products);
+
+    const { price: _price, ...missingPrice } = products[0];
+    const wrongPriceType = { ...products[0], price: String(products[0].price) };
+
+    expect(productSchemaErrors(products)).toEqual([]);
+    expect(productSchemaErrors([missingPrice])).toEqual([
+      expect.stringMatching(/missing required field "price"/),
+    ]);
+    expect(productSchemaErrors([wrongPriceType])).toEqual([
+      expect.stringMatching(/\.price must be number/),
+    ]);
   });
 
   test('P5-M4-01: nested missing API path returns JSON 404 with path', async ({ request }) => {

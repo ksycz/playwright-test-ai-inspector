@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "One product from /api/products.json and /api/featured-products.json. Mirrors the field list in app/public/api/README.md; change both together.",
+  "title": "ApiProduct",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["slug", "name", "category", "shortDescription", "fullDescription", "price", "image"],
+  "properties": {
+    "slug": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "category": { "type": "string", "minLength": 1 },
+    "shortDescription": { "type": "string", "minLength": 1 },
+    "fullDescription": { "type": "string", "minLength": 1 },
+    "price": { "type": "number", "minimum": 0 },
+    "image": { "type": "string", "pattern": "^/images/products/[^/]+\\.(svg|png|jpg|jpeg|webp)$" },
+    "featured": { "type": "boolean" }
+  }
+}

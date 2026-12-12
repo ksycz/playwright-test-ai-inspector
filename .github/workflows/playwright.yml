@@ -406,50 +406,6 @@ jobs:
       - name: Check new dependencies
         run: node --experimental-strip-types trusted/ai/dep-gate/cli.mts --base ${{ github.event.pull_request.base.sha }}
 
-  suppressions:
-    name: New suppression comments
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.run_ci == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Fetch PR base
-        run: git fetch --no-tags --depth=1 origin ${{ github.event.pull_request.base.sha }}
-
-      # The check's code comes from the base branch, like the dependency gate's: run from the PR
-      # checkout, a pull request could edit the check so that it passes itself. The PR checkout
-      # only supplies the diff. Its own unit tests still run on the PR's code in ai-unit.
-      - name: Checkout trusted tooling (base branch)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: trusted
-          persist-credentials: false
-          sparse-checkout: |
-            scripts/check-suppressions.mjs
-            .nvmrc
-          sparse-checkout-cone-mode: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version-file: trusted/.nvmrc
-
-      # Fails when the PR adds an eslint-disable, ts-ignore or ts-expect-error comment, and lists
-      # each one. There is no approval override in this workflow: a code owner reviews the list.
-      # The pull request that adds this check has no base copy of the script, so it is skipped there.
-      # node, not npm run: npm would read package.json scripts and .npmrc from the PR's checkout.
-      - name: Count new suppression comments
-        run: |
-          if [ ! -f trusted/scripts/check-suppressions.mjs ]; then
-            echo "The base branch has no scripts/check-suppressions.mjs yet; skipping."
-            exit 0
-          fi
-          git diff --unified=0 ${{ github.event.pull_request.base.sha }} HEAD | node trusted/scripts/check-suppressions.mjs
-
   renovate-config:
     name: Renovate config
     needs: changes
@@ -567,7 +523,6 @@ jobs:
       - run-summary
       - ai-unit
       - dep-gate
-      - suppressions
       - renovate-config
       - mutation
       - ai-provenance

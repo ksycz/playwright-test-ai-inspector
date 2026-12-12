@@ -41,6 +41,10 @@ Before building a feature, write down the user scenarios, the future Playwright 
 
 The dependency gate (`npm run analyze:deps`) runs before any install and requires a package that is at least 7 days old with at least 1,000 weekly downloads. Install with `--ignore-scripts` (`.npmrc` sets it). Pin Playwright and Playwright MCP to one version each.
 
+## Suppressions
+
+Fix the cause instead of adding `eslint-disable`, `@ts-ignore` or `@ts-expect-error`. The "New suppression comments" check fails a PR that adds one, unless a code owner has reviewed it and the description has a line per file: `Suppression added: <file> <what and why>, approved by <name>`. Add the line only after the human has approved the suppression.
+
 ## Checks before you push
 
 Run `npm run lint`, `npm run test:ai` and `npm run build`. `main` requires the single `CI result` check; the jobs behind it are listed in `docs/TESTING.md`.

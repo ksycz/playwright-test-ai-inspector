@@ -15,9 +15,9 @@ Base URL locally: `http://localhost:5173` (same as the demo app).
 
 - `slug` (string, unique, non-empty)
 - `name` (string, non-empty)
-- `category` (string)
-- `shortDescription` (string)
-- `fullDescription` (string)
+- `category` (string, non-empty)
+- `shortDescription` (string, non-empty)
+- `fullDescription` (string, non-empty)
 - `price` (number, ≥ 0)
 - `image` (string, must be `/images/products/<filename>.{svg,png,jpg,jpeg,webp}`)
 - `featured` (boolean, optional)

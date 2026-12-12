@@ -50,7 +50,7 @@ Both directories are gitignored.
 
 ### Trace strategy
 
-- **No retries, locally or in CI (`retries: 0`):** a test that fails, fails the run on its first attempt. Every test records a trace and the trace is kept only when the test fails (`trace: 'retain-on-failure'`), so each failure has a replayable timeline. `failOnFlakyTests` stays on in CI as a guard for a run started with `--retries`: a test that passes only on a retry still fails it.
+- **No retries, locally or in CI (`retries: 0`):** a test that fails, fails the run on its first attempt. Every test records a trace and the trace is kept only when the test fails (`trace: 'retain-on-failure'`), so each failure has a replayable timeline. Flaky data comes from the nightly run (`.github/workflows/nightly-flaky.yml`, cron plus `workflow_dispatch`): every suite with `--retries=2`, and `failOnFlakyTests` fails it when a test passes only on a retry. It uploads `nightly-flaky` (`playwright-results.json`, flaky report, run summary) for `analyze:flaky`.
 - **Local:** same trace policy; `CI=true npm test` also starts a fresh dev server, as CI does.
 - Open a trace file after a failed run:
 
@@ -223,7 +223,7 @@ GitHub Actions workflow: `.github/workflows/playwright.yml`
 | Only `ai/` tooling (plus docs) | no: that code runs outside the browser | yes | if it touches mutated code or tests |
 | Anything else (app, tests, config, lockfiles, scripts, workflows) | yes | yes | if it touches mutated code or tests |
 | Push to `main` | yes | yes | if it touches mutated code or tests |
-| Nightly | no | no | yes, all mutants |
+| Nightly | no (the separate nightly flaky run runs every suite with `--retries=2`) | no | yes, all mutants |
 
 ### CI gates
 

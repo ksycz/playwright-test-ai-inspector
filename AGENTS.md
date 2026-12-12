@@ -20,7 +20,7 @@ Before building a feature, write down the user scenarios, the future Playwright 
 - Give every test its own state; Playwright starts each with an empty cart and storage, so tests never depend on each other. For a signed-in start, call `useSignedInSession()` in the describe (the session saved once by the `setup` project; seeded-bug and drift runs sign in through the form) instead of logging in through the form; sign in through the UI only where the form is under test.
 - Take data from `tests/data` and reach pages by relative path; `baseURL` is set in the config.
 - Regenerate visual baselines in CI: add the `update-visual-baselines` label. PNGs rendered locally differ from CI's and fail there.
-- Fix a flaky test at its cause, using `npm run analyze:flaky` to find it; `retries` is 0 locally and in CI by design, so a flaky test fails the run on its first bad attempt; failed tests keep a trace (`retain-on-failure`). `failOnFlakyTests` stays on in CI for runs started with `--retries`.
+- Fix a flaky test at its cause, using `npm run analyze:flaky` to find it; `retries` is 0 locally and in CI by design, so a flaky test fails the run on its first bad attempt; failed tests keep a trace (`retain-on-failure`). Flaky data comes from the nightly run with `--retries=2` (`.github/workflows/nightly-flaky.yml`), where `failOnFlakyTests` fails a test that passes only on a retry.
 - Debug with `--trace on`. "Port 5173 already used" means a dev server is already running.
 - Keep one command per README demo block so each can be copied alone.
 

@@ -654,7 +654,7 @@ The goal is not to replace engineers, but to reduce investigation time.
 
 ### Flaky Test Detector
 
-Reads Playwright's JSON results and separates **flaky** tests (failed, then passed on a retry) from **hard failures** (failed every attempt). The suites run with `retries: 0`, so a flaky test shows up only in a run started with `--retries` (for example `CI=true npm test -- --retries=2`); with `CI` set such a test also fails the run (`failOnFlakyTests`), so the report tells you which tests to fix.
+Reads Playwright's JSON results and separates **flaky** tests (failed, then passed on a retry) from **hard failures** (failed every attempt). Pull requests run with `retries: 0`, so the flaky data comes from the nightly run (`.github/workflows/nightly-flaky.yml`, also started by hand from the Actions tab). It runs every suite with `--retries=2`, fails when a test passes only on a retry (`failOnFlakyTests`), and uploads `nightly-flaky` with `playwright-results.json` and the flaky report. Locally, `CI=true npm test -- --retries=2` does the same.
 
 After a run (reads `test-results/playwright-results.json`):
 

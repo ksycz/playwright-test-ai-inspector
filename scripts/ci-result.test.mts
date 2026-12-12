@@ -149,7 +149,7 @@ describe('CI result: one required check for the whole workflow', () => {
     const ci = steps.find((step) => /^\s+id: ci$/m.test(step));
     assert.ok(ci, 'no step with id: ci');
     // Only the trusted script runs in that step, so nothing from the PR writes to its output file.
-    const scripts = [...ci.matchAll(/node (\S+)/g)].map((m) => m[1]);
+    const scripts = [...ci.matchAll(/node ([^\s)"]+)/g)].map((m) => m[1]);
     assert.deepEqual(scripts, ['trusted/scripts/should-run-ci.mjs']);
     // Every decision script is called through a directory that is trusted/scripts on a pull request.
     assert.doesNotMatch(code, /node scripts\/should-run-/);

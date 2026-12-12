@@ -17,7 +17,7 @@ Before building a feature, write down the user scenarios, the future Playwright 
 - Tag each test `@smoke`, `@e2e`, `@api` or `@visual`; CI selects suites by tag.
 - Start each test title with its ID, as in `test('P1-M6-01: login with valid credentials succeeds', …)`; the run summary and failure trends group by it, and `lint` fails a title without one. Take the next free ID and add it to the roadmap table.
 - Assert with retrying `await expect(locator)…` and check one behaviour per test.
-- Give every test its own state; Playwright starts each with an empty cart and storage, so tests never depend on each other.
+- Give every test its own state; Playwright starts each with an empty cart and storage, so tests never depend on each other. For a signed-in start, use `test.use({ storageState: AUTH_FILE })` (saved once by the `setup` project) instead of logging in through the form; sign in through the UI only where the form is under test.
 - Take data from `tests/data` and reach pages by relative path; `baseURL` is set in the config.
 - Regenerate visual baselines in CI: add the `update-visual-baselines` label. PNGs rendered locally differ from CI's and fail there.
 - Fix a flaky test at its cause, using `npm run analyze:flaky` to find it; `retries` is 0 locally and in CI by design, so a flaky test fails the run on its first bad attempt; failed tests keep a trace (`retain-on-failure`). `failOnFlakyTests` stays on in CI for runs started with `--retries`.

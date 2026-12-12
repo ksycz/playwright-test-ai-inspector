@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { checkoutFieldErrors } from '../data';
-import { loginWithProductInCart } from '../fixtures';
+import { addSampleProductToCart, AUTH_FILE } from '../fixtures';
 import {
   CartPage,
   CheckoutPage,
@@ -36,18 +36,22 @@ test.describe('@smoke P1-M9 — Error and Empty States', () => {
     await expect(cartPage.browseProductsLink).toBeVisible();
   });
 
-  test('P1-M9-05: checkout validation errors for each required field', async ({ page }) => {
-    const checkoutPage = new CheckoutPage(page);
-    await loginWithProductInCart(page);
-    await checkoutPage.goto();
+  test.describe('signed in (saved session)', () => {
+    test.use({ storageState: AUTH_FILE });
 
-    for (const field of checkoutFieldErrors) {
-      await checkoutPage.fillForm(field.data);
-      await checkoutPage.placeOrder({ waitForConfirmation: false });
+    test('P1-M9-05: checkout validation errors for each required field', async ({ page }) => {
+      const checkoutPage = new CheckoutPage(page);
+      await addSampleProductToCart(page);
+      await checkoutPage.goto();
 
-      await expect(checkoutPage.validationError(field.message)).toBeVisible();
-      await expect(page).toHaveURL('/checkout');
-    }
+      for (const field of checkoutFieldErrors) {
+        await checkoutPage.fillForm(field.data);
+        await checkoutPage.placeOrder({ waitForConfirmation: false });
+
+        await expect(checkoutPage.validationError(field.message)).toBeVisible();
+        await expect(page).toHaveURL('/checkout');
+      }
+    });
   });
 
   test('P1-M9-06: corrupt cart Local Storage falls back to empty cart', async ({ page }) => {

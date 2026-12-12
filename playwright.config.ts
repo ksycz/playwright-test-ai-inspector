@@ -55,9 +55,17 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
   projects: [
+    // Signs in once and saves playwright/.auth/user.json (https://playwright.dev/docs/auth).
+    {
+      name: 'setup',
+      testMatch: /auth\.setup\.ts$/,
+      use: { ...devices['Desktop Chrome'] },
+    },
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
+      // Starts signed out; describes that need a session use test.use({ storageState: AUTH_FILE }).
+      dependencies: ['setup'],
     },
   ],
   webServer: {

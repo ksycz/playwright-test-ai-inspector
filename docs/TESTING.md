@@ -160,7 +160,7 @@ CI matrix includes the `api` and `visual` suites alongside smoke and e2e.
 
 - Custom fixtures live in `tests/fixtures/` and export from `tests/fixtures/index.ts`
 - Import `test` and `expect` from `../fixtures` (not `@playwright/test`) when using fixtures
-- `loggedInPage` — authenticated session via UI login
+- `loggedInPage` — page started from the session saved by the `setup` project (`tests/auth.setup.ts`, `playwright/.auth/user.json`); describes opt in to the same session with `test.use({ storageState: AUTH_FILE })`
 - `cartWithItem` — catalogue page with the shared sample product in cart
 - Helpers `loginViaUi(page)` and `addSampleProductToCart(page)` are available for gradual adoption
 - Example scenarios: `tests/fixtures/fixtures.spec.ts`

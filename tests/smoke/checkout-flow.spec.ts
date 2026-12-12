@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { invalidEmailDetails, sampleProduct, validCheckoutDetails, validUser } from '../data';
-import { loginViaUi, loginWithProductInCart } from '../fixtures';
+import { addSampleProductToCart, AUTH_FILE } from '../fixtures';
 import {
   CartPage,
   CheckoutPage,
@@ -10,12 +10,14 @@ import {
 } from '../pages';
 
 test.describe('@smoke P1-M7 — Checkout Flow', () => {
+  test.use({ storageState: AUTH_FILE });
+
   test('P1-M7-01: happy path fills form, submits, and shows confirmation with order number', async ({
     page,
   }) => {
     const checkoutPage = new CheckoutPage(page);
     const orderConfirmationPage = new OrderConfirmationPage(page);
-    await loginWithProductInCart(page);
+    await addSampleProductToCart(page);
     await checkoutPage.goto();
 
     await checkoutPage.fillForm(validCheckoutDetails);
@@ -28,7 +30,7 @@ test.describe('@smoke P1-M7 — Checkout Flow', () => {
 
   test('P1-M7-02: order summary on checkout matches cart contents', async ({ page }) => {
     const checkoutPage = new CheckoutPage(page);
-    await loginWithProductInCart(page);
+    await addSampleProductToCart(page);
     await checkoutPage.goto();
 
     await expect(checkoutPage.orderSummary.getByRole('heading', { name: 'Order summary', level: 2 })).toBeVisible();
@@ -41,7 +43,6 @@ test.describe('@smoke P1-M7 — Checkout Flow', () => {
   test('P1-M7-03: empty cart blocks checkout', async ({ page }) => {
     const checkoutPage = new CheckoutPage(page);
     const cartPage = new CartPage(page);
-    await loginViaUi(page);
     await checkoutPage.goto();
 
     await expect(page).toHaveURL('/cart');
@@ -50,7 +51,7 @@ test.describe('@smoke P1-M7 — Checkout Flow', () => {
 
   test('P1-M7-04: required field validation on empty submit', async ({ page }) => {
     const checkoutPage = new CheckoutPage(page);
-    await loginWithProductInCart(page);
+    await addSampleProductToCart(page);
     await checkoutPage.goto();
 
     await checkoutPage.placeOrder({ waitForConfirmation: false });
@@ -65,7 +66,7 @@ test.describe('@smoke P1-M7 — Checkout Flow', () => {
 
   test('P1-M7-05: invalid email format shows validation error', async ({ page }) => {
     const checkoutPage = new CheckoutPage(page);
-    await loginWithProductInCart(page);
+    await addSampleProductToCart(page);
     await checkoutPage.goto();
 
     await checkoutPage.fillForm(invalidEmailDetails);
@@ -78,7 +79,7 @@ test.describe('@smoke P1-M7 — Checkout Flow', () => {
   test('P1-M7-06: cart cleared after successful order', async ({ page }) => {
     const checkoutPage = new CheckoutPage(page);
     const cartPage = new CartPage(page);
-    await loginWithProductInCart(page);
+    await addSampleProductToCart(page);
     await checkoutPage.goto();
 
     await checkoutPage.fillForm(validCheckoutDetails);
@@ -91,38 +92,41 @@ test.describe('@smoke P1-M7 — Checkout Flow', () => {
     await expect(cartPage.cartLink(0)).toBeVisible();
   });
 
-  test('P1-M7-07: full E2E browse, add, login, checkout, confirm', async ({ page }) => {
-    const productsPage = new ProductsPage(page);
-    const cartPage = new CartPage(page);
-    const loginPage = new LoginPage(page);
-    const checkoutPage = new CheckoutPage(page);
-    const orderConfirmationPage = new OrderConfirmationPage(page);
+  test.describe('signed out (signs in through the form)', () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
 
-    await productsPage.goto();
-    await productsPage.addToCart(sampleProduct.name);
-    await expect(productsPage.cartLink(1)).toBeVisible();
+    test('P1-M7-07: full E2E browse, add, login, checkout, confirm', async ({ page }) => {
+      const productsPage = new ProductsPage(page);
+      const cartPage = new CartPage(page);
+      const loginPage = new LoginPage(page);
+      const checkoutPage = new CheckoutPage(page);
+      const orderConfirmationPage = new OrderConfirmationPage(page);
 
-    await cartPage.goto();
-    await cartPage.proceedToCheckout();
-    await expect(page).toHaveURL('/login?redirect=%2Fcheckout');
+      await productsPage.goto();
+      await productsPage.addToCart(sampleProduct.name);
+      await expect(productsPage.cartLink(1)).toBeVisible();
 
-    await loginPage.login(validUser.username, validUser.password);
+      await cartPage.goto();
+      await cartPage.proceedToCheckout();
+      await expect(page).toHaveURL('/login?redirect=%2Fcheckout');
 
-    await expect(page).toHaveURL('/checkout');
-    await checkoutPage.fillForm(validCheckoutDetails);
-    await checkoutPage.placeOrder();
+      await loginPage.login(validUser.username, validUser.password);
 
-    await expect(page).toHaveURL('/order-confirmation');
-    await expect(orderConfirmationPage.heading).toBeVisible();
-    await expect(orderConfirmationPage.orderNumber).toHaveText(/^ORD-\d+$/);
-    await expect(page.getByText(sampleProduct.name)).toBeVisible();
-    await expect(orderConfirmationPage.continueShoppingLink).toBeVisible();
+      await expect(page).toHaveURL('/checkout');
+      await checkoutPage.fillForm(validCheckoutDetails);
+      await checkoutPage.placeOrder();
+
+      await expect(page).toHaveURL('/order-confirmation');
+      await expect(orderConfirmationPage.heading).toBeVisible();
+      await expect(orderConfirmationPage.orderNumber).toHaveText(/^ORD-\d+$/);
+      await expect(page.getByText(sampleProduct.name)).toBeVisible();
+      await expect(orderConfirmationPage.continueShoppingLink).toBeVisible();
+    });
   });
 
   test('P1-M7-08: direct visit to confirmation without order redirects away', async ({ page }) => {
     const orderConfirmationPage = new OrderConfirmationPage(page);
     const cartPage = new CartPage(page);
-    await loginViaUi(page);
     await orderConfirmationPage.goto();
 
     await expect(page).toHaveURL('/cart');

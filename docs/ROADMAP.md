@@ -1237,6 +1237,7 @@ Create Playwright fixtures that provide authenticated sessions and preloaded car
 | P2-M4-01 | Auth fixture provides logged-in session |
 | P2-M4-02 | Cart fixture provides cart with one item |
 | P2-M4-03 | Fixtures compose with existing page objects |
+| P2-M4-04 | Setup project signs in once and saves the session (`storageState`) for tests that need it |
 
 ### Acceptance criteria
 
@@ -1260,6 +1261,7 @@ Summary:
 - Added `loggedInPage` and `cartWithItem` fixtures using Playwright `test.extend` and `mergeTests`.
 - Exported reusable helpers `loginViaUi` and `addSampleProductToCart` for gradual adoption in smoke specs.
 - Added `tests/fixtures/fixtures.spec.ts` with P2-M4-01 through P2-M4-03 example scenarios composing fixtures with page objects.
+- 2026-12-12: sign in once per run (P2-M4-04, `tests/auth.setup.ts`, a `setup` project the `chromium` project depends on) and reuse the saved `storageState` in `loggedInPage` and in the describes that only need a signed-in user; `loginWithProductInCart` removed. Same day: CI runs with `retries: 0` and `trace: 'retain-on-failure'` (replaces the `on-first-retry` decision in P2-M7), and the e2e, api and visual jobs wait for a green smoke job.
 
 Architectural decisions:
 

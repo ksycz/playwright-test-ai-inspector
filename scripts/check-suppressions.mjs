@@ -3,8 +3,13 @@ import { readFileSync } from 'node:fs';
 /**
  * Read a unified diff on stdin (`git diff <base> HEAD`).
  * List every added line in a source file that starts a lint or type-check suppression comment:
- * an eslint-disable directive, a ts-ignore or a ts-expect-error. Exit 1 when there is any, so
- * a new suppression needs a code owner's attention; exit 0 when there is none.
+ * an eslint-disable directive, a ts-ignore or a ts-expect-error. Exit 1 when any of them is not
+ * approved, so a new suppression needs a person's attention; exit 0 otherwise.
+ *
+ * A suppression is approved when the PR description (PR_BODY, set by CI from the event payload)
+ * has a line naming its file, in the format quality-golden-path uses:
+ *   Suppression added: <file> <what and why>, approved by <name>
+ * The line records who approved it and why; nothing checks who wrote it.
  */
 const SOURCE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 // The directive has to open the comment, as ESLint and TypeScript require; prose that only
@@ -25,17 +30,37 @@ for (const text of readFileSync(0, 'utf8').split('\n')) {
     continue;
   }
   if (text.startsWith('+')) {
-    if (file && SOURCE.test(file) && DIRECTIVE.test(text)) found.push(`${file}:${line}: ${text.slice(1).trim()}`);
+    if (file && SOURCE.test(file) && DIRECTIVE.test(text)) found.push({ file, entry: `${file}:${line}: ${text.slice(1).trim()}` });
     line += 1;
   } else if (text.startsWith(' ')) {
     line += 1;
   }
 }
 
-if (found.length > 0) {
-  console.log(`This pull request adds ${found.length} suppression comment(s):`);
-  for (const entry of found) console.log(entry);
-  console.log('Fix the cause instead, or ask a code owner (.github/CODEOWNERS) to review each one.');
+// "Suppression added: <what and why>, approved by <name>", with text before "approved by" and a
+// name after it. \r because descriptions edited on GitHub use CRLF line endings.
+const APPROVAL = /^\s*Suppression added:\s*(\S.*\S),\s*approved by\s+\S.*$/;
+const approvals = (process.env.PR_BODY ?? '')
+  .split(/\r?\n/)
+  .filter((text) => APPROVAL.test(text));
+
+// The file has to appear as a whole path: "app/src/a.ts" doesn't approve "app/src/a.tsx" or
+// "src/a.ts", and "app/src/data.ts" doesn't approve "app/src/a.ts".
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const approvedBy = (file) => {
+  const path = new RegExp(`(^|[\\s\`'"(])${escape(file)}($|[\\s\`'"),:;])`);
+  return approvals.find((text) => path.test(text.replace(/^\s*Suppression added:/, ' ')));
+};
+
+const unapproved = found.filter(({ file }) => !approvedBy(file));
+for (const { file, entry } of found) {
+  const approval = approvedBy(file);
+  console.log(approval ? `${entry}\n  approved: ${approval.trim()}` : entry);
+}
+if (unapproved.length > 0) {
+  console.log(`This pull request adds ${unapproved.length} unapproved suppression comment(s).`);
+  console.log('Fix the cause instead, or have a code owner (.github/CODEOWNERS) review it and add a line');
+  console.log('to the PR description: Suppression added: <file> <what and why>, approved by <name>');
   process.exit(1);
 }
-console.log('No new suppression comments.');
+console.log(found.length > 0 ? 'Every new suppression comment is approved in the description.' : 'No new suppression comments.');

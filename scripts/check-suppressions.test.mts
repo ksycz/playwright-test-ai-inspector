@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 // Directives are built by concatenation so this file adds none that the check would count.
@@ -7,8 +8,11 @@ const ESLINT_DISABLE = 'eslint-' + 'disable';
 const TS_IGNORE = '@ts-' + 'ignore';
 const TS_EXPECT_ERROR = '@ts-' + 'expect-error';
 
-function check(diff: string): { status: number | null; stdout: string; stderr: string } {
-  return spawnSync('node', ['scripts/check-suppressions.mjs'], { input: diff, encoding: 'utf8' });
+function check(diff: string, prBody?: string): { status: number | null; stdout: string; stderr: string } {
+  const env = { ...process.env };
+  delete env.PR_BODY;
+  if (prBody !== undefined) env.PR_BODY = prBody;
+  return spawnSync('node', ['scripts/check-suppressions.mjs'], { input: diff, encoding: 'utf8', env });
 }
 
 function diffOf(file: string, hunkStart: number, lines: string[]): string {
@@ -66,4 +70,39 @@ describe('SUPP: suppression comments added by a pull request', () => {
     assert.equal(check(diffOf('eslint.config.mjs', 1, [`+// An unused ${ESLINT_DISABLE} comment fails lint.`])).status, 0);
   });
 
+  const added = diffOf('app/src/a.ts', 5, [`+// ${TS_IGNORE}`]);
+
+  it('SUPP-07: a suppression named in a "Suppression added" line of the description passes', () => {
+    const body = 'Some text.\n\nSuppression added: `app/src/a.ts` ts-ignore for a broken upstream type, approved by ksycz\n';
+    const result = check(added, body);
+    assert.equal(result.status, 0, result.stdout);
+    assert.match(result.stdout, /^app\/src\/a\.ts:5: .*\n {2}approved: Suppression added: .*approved by ksycz$/m);
+  });
+
+  it('SUPP-08: a suppression the description does not approve fails', () => {
+    assert.equal(check(added, 'Nothing about suppressions here.').status, 1);
+    assert.equal(check(added, '').status, 1);
+  });
+
+  it('SUPP-09: a line naming a different file does not approve it', () => {
+    assert.equal(check(added, 'Suppression added: app/src/data.ts for a reason, approved by ksycz').status, 1);
+    assert.equal(check(added, 'Suppression added: app/src/a.tsx for a reason, approved by ksycz').status, 1);
+    assert.equal(check(added, 'Suppression added: old/app/src/a.ts for a reason, approved by ksycz').status, 1);
+  });
+
+  it('SUPP-10: the line needs ", approved by" and a name after it', () => {
+    assert.equal(check(added, 'Suppression added: app/src/a.ts, approved by').status, 1);
+    assert.equal(check(added, 'Suppression added: app/src/a.ts approved by ksycz').status, 1);
+  });
+
+  it('SUPP-11: a description edited on GitHub (CRLF line endings) still approves', () => {
+    const body = 'Intro\r\nSuppression added: app/src/a.ts ts-ignore for a broken upstream type, approved by ksycz\r\nMore\r\n';
+    assert.equal(check(added, body).status, 0);
+  });
+
+  it('SUPP-12: the unedited PR template approves nothing', () => {
+    const template = readFileSync('.github/pull_request_template.md', 'utf8');
+    assert.match(template, /Suppression added:/);
+    assert.equal(check(added, template).status, 1);
+  });
 });

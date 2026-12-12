@@ -87,9 +87,11 @@ jobs:
 
   test:
     name: Playwright (${{ matrix.suite }})
-    needs: [changes, playwright-version]
+    needs: [changes, playwright-version, dep-gate]
     # Skipped when only docs or ai/ tooling changed (scripts/should-run-browser.mjs).
-    if: needs.changes.outputs.run_ci == 'true' && needs.changes.outputs.run_browser == 'true'
+    # Waits for the dependency gate, so nothing is installed before it passes. A skipped gate (push,
+    # nightly) still lets the job run; !cancelled() is needed for that, so the other needs are checked here.
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.playwright-version.result == 'success' && (needs.dep-gate.result == 'success' || needs.dep-gate.result == 'skipped') && needs.changes.outputs.run_ci == 'true' && needs.changes.outputs.run_browser == 'true' }}
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
@@ -160,8 +162,8 @@ jobs:
 
   test-review:
     name: Test convention review
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.run_review == 'true'
+    needs: [changes, dep-gate]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && (needs.dep-gate.result == 'success' || needs.dep-gate.result == 'skipped') && github.event_name == 'pull_request' && needs.changes.outputs.run_review == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -207,8 +209,8 @@ jobs:
 
   run-summary:
     name: AI run summary (PR)
-    needs: [changes, test, test-review]
-    if: always() && github.event_name == 'pull_request' && needs.changes.outputs.run_browser == 'true'
+    needs: [changes, dep-gate, test, test-review]
+    if: always() && (needs.dep-gate.result == 'success' || needs.dep-gate.result == 'skipped') && github.event_name == 'pull_request' && needs.changes.outputs.run_browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -288,8 +290,8 @@ jobs:
 
   ai-unit:
     name: AI Failure Analyzer unit tests
-    needs: changes
-    if: needs.changes.outputs.run_ci == 'true'
+    needs: [changes, dep-gate]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && (needs.dep-gate.result == 'success' || needs.dep-gate.result == 'skipped') && needs.changes.outputs.run_ci == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -347,7 +349,8 @@ jobs:
           node-version-file: .nvmrc
 
       # No npm ci here: the gate uses only Node built-ins, so nothing from the PR's
-      # dependency list is downloaded before the gate has judged it.
+      # dependency list is downloaded before the gate has judged it. Every job that runs
+      # npm ci lists dep-gate in its needs and runs only once it passed or was skipped.
       - name: Check new dependencies
         run: npm run analyze:deps -- --base ${{ github.event.pull_request.base.sha }}
 
@@ -371,8 +374,8 @@ jobs:
 
   mutation:
     name: Mutation testing
-    needs: changes
-    if: needs.changes.outputs.run_mutation == 'true'
+    needs: [changes, dep-gate]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && (needs.dep-gate.result == 'success' || needs.dep-gate.result == 'skipped') && needs.changes.outputs.run_mutation == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

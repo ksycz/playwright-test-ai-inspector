@@ -35,7 +35,7 @@ for (const text of readFileSync(0, 'utf8').split('\n')) {
 if (found.length > 0) {
   console.log(`This pull request adds ${found.length} suppression comment(s):`);
   for (const entry of found) console.log(entry);
-  console.log('A code owner has to approve these (see .github/CODEOWNERS).');
+  console.log('Fix the cause instead, or ask a code owner (.github/CODEOWNERS) to review each one.');
   process.exit(1);
 }
 console.log('No new suppression comments.');

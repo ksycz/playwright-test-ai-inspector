@@ -40,4 +40,25 @@ describe('CI result: one required check for the whole workflow', () => {
     assert.ok(jobs.length >= 10, jobs.join(', '));
     assert.deepEqual(jobs.filter((job) => !needs.includes(job)), []);
   });
+
+  it('CR-06: every job that runs npm ci waits for the dependency gate, and still runs when it was skipped', () => {
+    const workflow = readFileSync('.github/workflows/playwright.yml', 'utf8');
+    const jobsSection = workflow.slice(workflow.indexOf('\njobs:\n'));
+    const blocks = jobsSection.split(/^(?=  [a-z][a-z-]*:$)/m).slice(1);
+    const installers = blocks.filter((block) => /^(?!\s*#).*\bnpm ci\b/m.test(block)).map((block) => ({
+      job: block.match(/^  ([a-z-]+):$/m)![1]!,
+      needs: block.match(/^    needs: (.+)$/m)?.[1] ?? '',
+      condition: block.match(/^    if: (.+)$/m)?.[1] ?? '',
+    }));
+    assert.ok(installers.length >= 5, installers.map((i) => i.job).join(', '));
+    const wrong = installers.filter(
+      ({ needs, condition }) =>
+        !/\bdep-gate\b/.test(needs) ||
+        // A status function, or the implicit success() skips the job whenever dep-gate is skipped.
+        !/(!cancelled\(\)|always\(\))/.test(condition) ||
+        !condition.includes("needs.dep-gate.result == 'success'") ||
+        !condition.includes("needs.dep-gate.result == 'skipped'"),
+    );
+    assert.deepEqual(wrong.map(({ job }) => job), []);
+  });
 });

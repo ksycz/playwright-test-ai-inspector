@@ -141,4 +141,22 @@ describe('CI result: one required check for the whole workflow', () => {
     assert.doesNotMatch(code, /node (?!trusted\/)\S*ci-result\.mjs/);
     assert.doesNotMatch(code, /npm run/);
   });
+
+  it('CR-11: run_ci comes from its own step, and no should-run script runs from the PR checkout', () => {
+    const code = jobCode('changes');
+    assert.match(code, /^      run_ci: \$\{\{ steps\.ci\.outputs\.run_ci \}\}$/m);
+    const steps = code.split(/^(?=      - )/m);
+    const ci = steps.find((step) => /^\s+id: ci$/m.test(step));
+    assert.ok(ci, 'no step with id: ci');
+    // Only the trusted script runs in that step, so nothing from the PR writes to its output file.
+    const scripts = [...ci.matchAll(/node (\S+)/g)].map((m) => m[1]);
+    assert.deepEqual(scripts, ['trusted/scripts/should-run-ci.mjs']);
+    // Every decision script is called through a directory that is trusted/scripts on a pull request.
+    assert.doesNotMatch(code, /node scripts\/should-run-/);
+    assert.match(code, /^\s+dir=trusted\/scripts$/m);
+    // An output is written only if it is exactly true or false, so a script cannot add lines.
+    for (const step of steps.filter((step) => /GITHUB_OUTPUT/.test(step))) {
+      assert.match(step, /true\|false\) ;;/, step.split('\n')[0]);
+    }
+  });
 });

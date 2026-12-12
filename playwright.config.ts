@@ -28,7 +28,8 @@ export default defineConfig({
   retries: 0,
   // Only matters when a run passes --retries: a test that passes only on a retry fails the run.
   failOnFlakyTests: !!process.env.CI,
-  // Two workers on CI. Higher than that waits on a green smoke run first.
+  // Two workers per CI job. In CI the e2e, api and visual jobs start only after the smoke job
+  // passes (needs: smoke in .github/workflows/playwright.yml).
   workers: process.env.CI ? 2 : undefined,
   reporter: [
     ['./tests/reporters/readable.ts'],

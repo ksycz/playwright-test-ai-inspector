@@ -206,7 +206,7 @@ Besides the five bugs the exploration agent is scored on, the shop has 13 `audit
 GitHub Actions workflow: `.github/workflows/playwright.yml`
 
 - Triggers on `push` to `main` and on `pull_request`
-- Matrix jobs run `test:smoke`, `test:e2e`, `test:api`, and `test:visual` in parallel with `CI=true` and 2 workers
+- The `smoke` job runs `test:smoke` first; once it passes, matrix jobs run `test:e2e`, `test:api`, and `test:visual` in parallel. Each job uses `CI=true` and 2 workers. When smoke fails, the other suites are skipped and `CI result` fails on smoke
 - Uses Node 22 from `.nvmrc`. The suite jobs run in the Playwright container image that matches the installed `@playwright/test` version, so Chromium is already there. Local runs still use `.playwright-browsers`.
 - Always uploads `playwright-json-<suite>` (`playwright-results.json`) for AI run summaries
 - On failure, also uploads `playwright-report/` and full `test-results/` (14-day retention)

@@ -542,7 +542,7 @@ GitHub Actions runs Playwright on every push to `main` and on pull requests:
 - **Workflow:** `.github/workflows/playwright.yml`
 - **Node:** 22 (from `.nvmrc`)
 - **Browsers:** project-local Chromium in `.playwright-browsers/`
-- **Suites:** `test:smoke`, `test:e2e`, `test:api`, and `test:visual` run in parallel matrix jobs
+- **Suites:** `test:smoke` runs first; when it passes, `test:e2e`, `test:api`, and `test:visual` run in parallel matrix jobs
 - **On failure:** `playwright-report/` and `test-results/` are uploaded as downloadable artifacts
 - **Always:** `playwright-json-<suite>` artifacts feed the AI run-summary job
 - **Pull requests:** sticky AI run summary comment after the matrix finishes, plus the new-dependency gate against the PR base (see below) and a check, in its own workflow, that fails when the PR adds an `eslint-disable`, `@ts-ignore` or `@ts-expect-error` comment the description doesn't approve with `Suppression added: <file> <what and why>, approved by <name>` (`scripts/check-suppressions.mjs`)

@@ -343,16 +343,30 @@ jobs:
       - name: Fetch PR base
         run: git fetch --no-tags --depth=1 origin ${{ github.event.pull_request.base.sha }}
 
+      # The gate's code comes from the base branch, like the test review's: run from the PR
+      # checkout, a pull request could edit the gate (or what it imports) so that it passes
+      # itself. The PR checkout above only supplies the package.json files, lockfiles and git
+      # history the gate compares. So a PR that changes the gate is judged here by the base
+      # branch's version; its own unit tests still run on the PR's code in ai-unit.
+      - name: Checkout trusted tooling (base branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version-file: .nvmrc
+          node-version-file: trusted/.nvmrc
 
       # No npm ci here: the gate uses only Node built-ins, so nothing from the PR's
       # dependency list is downloaded before the gate has judged it. Every job that runs
       # npm ci lists dep-gate in its needs and runs only once it passed or was skipped.
+      # node, not npm run: npm would read the script and .npmrc from the PR's checkout.
+      # The working directory stays the PR checkout, which is what the gate reads and diffs.
       - name: Check new dependencies
-        run: npm run analyze:deps -- --base ${{ github.event.pull_request.base.sha }}
+        run: node --experimental-strip-types trusted/ai/dep-gate/cli.mts --base ${{ github.event.pull_request.base.sha }}
 
   renovate-config:
     name: Renovate config

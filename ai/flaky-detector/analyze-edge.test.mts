@@ -150,7 +150,11 @@ describe('P4-M2 flaky detector: reading the report', () => {
     await assert.rejects(() => analyzeFlakyReport(dir), /expects a JSON report file: .*flaky-edge-/);
     const broken = path.join(dir, 'broken.json');
     await writeFile(broken, '{ not json');
-    await assert.rejects(() => analyzeFlakyReport(broken), /Failed to parse Playwright JSON report at .*broken\.json: /);
+    await assert.rejects(
+      () => analyzeFlakyReport(broken),
+      (error: Error) =>
+        /Failed to parse Playwright JSON report at .*broken\.json: /.test(error.message) && error.cause instanceof SyntaxError,
+    );
   });
 
   it('EDGE-09: analyzedAt is an ISO timestamp from now, sourcePath is absolute', async () => {

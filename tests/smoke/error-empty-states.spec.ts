@@ -43,7 +43,7 @@ test.describe('@smoke P1-M9 — Error and Empty States', () => {
 
     for (const field of checkoutFieldErrors) {
       await checkoutPage.fillForm(field.data);
-      await checkoutPage.placeOrder();
+      await checkoutPage.placeOrder({ waitForConfirmation: false });
 
       await expect(checkoutPage.validationError(field.message)).toBeVisible();
       await expect(page).toHaveURL('/checkout');

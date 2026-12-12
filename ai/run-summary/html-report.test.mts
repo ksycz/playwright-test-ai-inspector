@@ -23,6 +23,16 @@ describe('P8 run summary HTML report', () => {
     assert.match(html, /Timeout 5000ms exceeded/);
   });
 
+  it('P8-HTML-03: a flaky overall status has the fail tone and says it blocks the merge', async () => {
+    const report = await summarizeRuns([{ suite: 'e2e', reportPath: path.join(fixtures, 'flaky-then-pass.json') }]);
+    const html = generateRunSummaryHtml(report);
+
+    assert.match(html, /<span class="bad">Overall: flaky — blocks the merge[^<]*<\/span>/);
+    assert.match(html, /<span class="bad">flaky<\/span>/);
+    assert.doesNotMatch(html, /class="warn"/);
+    assert.match(html, /P1-M7-01: happy path fills form/);
+  });
+
   it('P8-HTML-02: suite names, titles and errors are escaped', () => {
     const report: RunSummaryReport = {
       generatedAt: '2026-11-09T00:00:00.000Z',

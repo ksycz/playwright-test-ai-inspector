@@ -69,4 +69,15 @@ describe('run-summary', () => {
     assert.equal(report.totals.skipped, 1);
     assert.match(generateRunSummaryMarkdown(report), /\*\*Overall:\*\* `skipped`/);
   });
+
+  it('P8-M1-07: a flaky overall status shows as failing and says it blocks the merge', async () => {
+    const report = await summarizeRuns([{ suite: 'e2e', reportPath: flaky }]);
+    assert.equal(report.overallStatus, 'flaky');
+
+    const markdown = generateRunSummaryMarkdown(report);
+    assert.match(markdown, /❌ \*\*Overall:\*\* `flaky` — blocks the merge/);
+    assert.match(markdown, /### ❌ `e2e`/);
+    assert.doesNotMatch(markdown, /⚠️/);
+    assert.match(markdown, /Flaky tests/);
+  });
 });

@@ -50,7 +50,7 @@ Both directories are gitignored.
 
 ### Trace strategy
 
-- **CI (`CI=true`):** tests retry up to 2 times; traces are captured on the first retry so flaky failures include a replayable timeline.
+- **CI (`CI=true`):** tests retry up to 2 times; traces are captured on the first retry so flaky failures include a replayable timeline. Retries only tell flaky from broken: `failOnFlakyTests` still fails the run when a test passes only on a retry, so the suite job and the `CI result` check go red.
 - **Local:** retries are disabled by default; run with `CI=true npm test` to match CI retry/trace behaviour.
 - Open a trace file after a failed run:
 

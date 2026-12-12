@@ -62,16 +62,20 @@ export class CheckoutPage extends BasePage {
     await this.zipCodeInput.fill(details.zipCode);
   }
 
-  async placeOrder(options: { waitForConfirmation?: boolean } = {}) {
-    if (options.waitForConfirmation) {
-      await Promise.all([
-        this.page.waitForURL(/\/order-confirmation\/?$/),
-        this.placeOrderButton.click(),
-      ]);
-      await this.cartLink(0).waitFor({ state: 'visible' });
+  /**
+   * Submits the form and waits until the order confirmation has loaded and the cart is empty.
+   * Pass `{ waitForConfirmation: false }` only when the order must not go through (validation errors).
+   */
+  async placeOrder({ waitForConfirmation = true }: { waitForConfirmation?: boolean } = {}) {
+    if (!waitForConfirmation) {
+      await this.placeOrderButton.click();
       return;
     }
 
-    await this.placeOrderButton.click();
+    await Promise.all([
+      this.page.waitForURL(/\/order-confirmation\/?$/),
+      this.placeOrderButton.click(),
+    ]);
+    await this.cartLink(0).waitFor({ state: 'visible' });
   }
 }

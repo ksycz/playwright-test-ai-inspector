@@ -35,7 +35,7 @@ Configured in `playwright.config.ts` as:
 ['json', { outputFile: 'test-results/playwright-results.json' }]
 ```
 
-On CI, enable retries (`retries: 2` when `CI=true`) so flaky tests can surface in the JSON report.
+On CI, retries are on (`retries: 2` when `CI=true`) so flaky tests surface in the JSON report as `flaky`. `failOnFlakyTests` is on too, so the run that reports a flaky test also fails.
 
 ## Fixtures
 

@@ -21,7 +21,7 @@
     "test:headed": "sh scripts/playwright.sh test --headed",
     "test:ai": "node --experimental-strip-types --test 'ai/**/*.test.mts' 'app/**/*.test.mts' 'tests/reporters/**/*.test.mts' 'scripts/**/*.test.mts' scripts/mutation-spike/survivor.check.mts",
     "test:mutation": "stryker run",
-    "lint:tests": "eslint tests",
+    "lint": "eslint .",
     "analyze:failure": "node --experimental-strip-types ai/failure-analyzer/cli.mts",
     "analyze:report": "node --experimental-strip-types ai/failure-analyzer/report-cli.mts",
     "analyze:flaky": "node --experimental-strip-types ai/flaky-detector/cli.mts",
@@ -39,6 +39,7 @@
     "trace": "playwright show-trace"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@playwright/mcp": "0.0.86",
     "@playwright/test": "^1.57.0",
@@ -47,6 +48,7 @@
     "@types/node": "^26.0.0",
     "eslint": "^10.14.0",
     "eslint-plugin-playwright": "^2.12.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "typescript": "~6.0",
     "typescript-eslint": "^8.72.2"
   }

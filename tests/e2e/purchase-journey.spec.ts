@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
 import { completeGuestPurchaseJourney } from './helpers/purchase-journey';
 
 test.describe('@e2e Purchase journey', () => {

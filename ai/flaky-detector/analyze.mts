@@ -144,7 +144,7 @@ export async function analyzeFlakyReport(reportPath: string): Promise<FlakyAnaly
     parsed = JSON.parse(raw) as JsonReportLike;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to parse Playwright JSON report at ${absolutePath}: ${message}`);
+    throw new Error(`Failed to parse Playwright JSON report at ${absolutePath}: ${message}`, { cause: error });
   }
 
   const outcomes = walkSuites(parsed.suites);

@@ -1,0 +1,63 @@
+name: Suppression comments
+
+# Its own workflow so that editing the PR description re-runs only this check. In playwright.yml an
+# "edited" trigger would either re-run every suite or, with them skipped, let a new "CI result" run
+# report success over a red one. It is not a required check yet: until "New suppression comments" is
+# added to the main ruleset, a red result doesn't block a merge.
+on:
+  pull_request:
+    # "edited" re-runs it when the description changes, so adding a "Suppression added" line clears it.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suppressions:
+    name: New suppression comments
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Fetch PR base
+        run: git fetch --no-tags --depth=1 origin ${{ github.event.pull_request.base.sha }}
+
+      # The check's code comes from the base branch, like the dependency gate's: run from the PR
+      # checkout, a pull request could edit the check so that it passes itself. The PR checkout
+      # only supplies the diff. Its own unit tests still run on the PR's code in ai-unit.
+      # So a change to the check, including its approval rule, takes effect only after it merges.
+      - name: Checkout trusted tooling (base branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/check-suppressions.mjs
+            .nvmrc
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: trusted/.nvmrc
+
+      # Fails when the PR adds an eslint-disable, ts-ignore or ts-expect-error comment that the
+      # description doesn't approve with "Suppression added: <file> <what and why>, approved by <name>".
+      # The pull request that adds this check has no base copy of the script, so it is skipped there.
+      # node, not npm run: npm would read package.json scripts and .npmrc from the PR's checkout.
+      - name: Count new suppression comments
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }} # passed as env, never interpolated into the script
+        run: |
+          if [ ! -f trusted/scripts/check-suppressions.mjs ]; then
+            echo "The base branch has no scripts/check-suppressions.mjs yet; skipping."
+            exit 0
+          fi
+          git diff --unified=0 ${{ github.event.pull_request.base.sha }} HEAD | node trusted/scripts/check-suppressions.mjs

@@ -62,7 +62,7 @@ async function readBaseManifest<T = PackageManifest>(ref: string, file: string):
     if (isMissingGitPath(error)) return {} as T;
     const stderr = error && typeof error === 'object' && 'stderr' in error ? String(error.stderr).trim() : '';
     const detail = stderr || (error instanceof Error ? error.message : String(error));
-    throw new Error(`Could not read ${file} from ${ref}. ${detail}`);
+    throw new Error(`Could not read ${file} from ${ref}. ${detail}`, { cause: error });
   }
 }
 

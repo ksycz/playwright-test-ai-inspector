@@ -34,7 +34,7 @@ describe('CI result: one required check for the whole workflow', () => {
   it('CR-05: "CI result" waits for every other job in the workflow', () => {
     const workflow = readFileSync('.github/workflows/playwright.yml', 'utf8');
     const jobsSection = workflow.slice(workflow.indexOf('\njobs:\n'));
-    const jobs = [...jobsSection.matchAll(/^  ([a-z][a-z-]*):$/gm)].map((match) => match[1]!).filter((job) => job !== 'ci-result');
+    const jobs = [...jobsSection.matchAll(/^ {2}([a-z][a-z-]*):$/gm)].map((match) => match[1]!).filter((job) => job !== 'ci-result');
     const ciResult = jobsSection.slice(jobsSection.indexOf('\n  ci-result:\n'));
     const needs = [...ciResult.slice(ciResult.indexOf('needs:'), ciResult.indexOf('runs-on:')).matchAll(/^\s+- ([a-z-]+)$/gm)].map((m) => m[1]);
     assert.ok(jobs.length >= 10, jobs.join(', '));
@@ -44,11 +44,11 @@ describe('CI result: one required check for the whole workflow', () => {
   it('CR-06: every job that runs npm ci waits for the dependency gate, and still runs when it was skipped', () => {
     const workflow = readFileSync('.github/workflows/playwright.yml', 'utf8');
     const jobsSection = workflow.slice(workflow.indexOf('\njobs:\n'));
-    const blocks = jobsSection.split(/^(?=  [a-z][a-z-]*:$)/m).slice(1);
+    const blocks = jobsSection.split(/^(?= {2}[a-z][a-z-]*:$)/m).slice(1);
     const installers = blocks.filter((block) => /^(?!\s*#).*\bnpm ci\b/m.test(block)).map((block) => ({
-      job: block.match(/^  ([a-z-]+):$/m)![1]!,
-      needs: block.match(/^    needs: (.+)$/m)?.[1] ?? '',
-      condition: block.match(/^    if: (.+)$/m)?.[1] ?? '',
+      job: block.match(/^ {2}([a-z-]+):$/m)![1]!,
+      needs: block.match(/^ {4}needs: (.+)$/m)?.[1] ?? '',
+      condition: block.match(/^ {4}if: (.+)$/m)?.[1] ?? '',
     }));
     assert.ok(installers.length >= 5, installers.map((i) => i.job).join(', '));
     const wrong = installers.filter(
@@ -64,11 +64,11 @@ describe('CI result: one required check for the whole workflow', () => {
   it('CR-07: the visual-baselines workflow runs the dependency gate before it installs anything', () => {
     const workflow = readFileSync('.github/workflows/update-visual-baselines.yml', 'utf8');
     const jobsSection = workflow.slice(workflow.indexOf('\njobs:\n'));
-    const blocks = jobsSection.split(/^(?=  [a-z][a-z-]*:$)/m).slice(1);
+    const blocks = jobsSection.split(/^(?= {2}[a-z][a-z-]*:$)/m).slice(1);
     const jobs = blocks.map((block) => ({
-      job: block.match(/^  ([a-z-]+):$/m)![1]!,
-      needs: block.match(/^    needs: (.+)$/m)?.[1] ?? '',
-      condition: block.match(/^    if: (.+)$/m)?.[1] ?? '',
+      job: block.match(/^ {2}([a-z-]+):$/m)![1]!,
+      needs: block.match(/^ {4}needs: (.+)$/m)?.[1] ?? '',
+      condition: block.match(/^ {4}if: (.+)$/m)?.[1] ?? '',
       installs: /^(?!\s*#).*\bnpm ci\b/m.test(block),
       body: block,
     }));
@@ -89,10 +89,10 @@ describe('CI result: one required check for the whole workflow', () => {
     for (const file of ['.github/workflows/playwright.yml', '.github/workflows/update-visual-baselines.yml']) {
       const workflow = readFileSync(file, 'utf8');
       const jobsSection = workflow.slice(workflow.indexOf('\njobs:\n'));
-      const gate = jobsSection.split(/^(?=  [a-z][a-z-]*:$)/m).find((block) => /^  dep-gate:$/m.test(block));
+      const gate = jobsSection.split(/^(?= {2}[a-z][a-z-]*:$)/m).find((block) => /^ {2}dep-gate:$/m.test(block));
       assert.ok(gate, `${file}: no dep-gate job`);
       const code = gate.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
-      const steps = code.split(/^(?=      - )/m);
+      const steps = code.split(/^(?= {6}- )/m);
       // A second checkout of the base commit, in its own folder, without the job's token.
       const trusted = steps.find((step) => /actions\/checkout@/.test(step) && /^\s+path: trusted$/m.test(step));
       assert.ok(trusted, `${file}: no checkout with path: trusted`);
@@ -112,12 +112,12 @@ describe('CI result: one required check for the whole workflow', () => {
   function jobCode(name: string): string {
     const workflow = readFileSync('.github/workflows/playwright.yml', 'utf8');
     const jobsSection = workflow.slice(workflow.indexOf('\njobs:\n'));
-    const block = jobsSection.split(/^(?=  [a-z][a-z-]*:$)/m).find((b) => new RegExp(`^  ${name}:$`, 'm').test(b));
+    const block = jobsSection.split(/^(?= {2}[a-z][a-z-]*:$)/m).find((b) => new RegExp(`^  ${name}:$`, 'm').test(b));
     assert.ok(block, `no ${name} job`);
     return block.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
   }
   function trustedCheckout(code: string): string {
-    const step = code.split(/^(?=      - )/m).find((s) => /actions\/checkout@/.test(s) && /^\s+path: trusted$/m.test(s));
+    const step = code.split(/^(?= {6}- )/m).find((s) => /actions\/checkout@/.test(s) && /^\s+path: trusted$/m.test(s));
     assert.ok(step, 'no checkout with path: trusted');
     assert.match(step, /^\s+persist-credentials: false$/m);
     return step;
@@ -144,8 +144,8 @@ describe('CI result: one required check for the whole workflow', () => {
 
   it('CR-11: run_ci comes from its own step, and no should-run script runs from the PR checkout', () => {
     const code = jobCode('changes');
-    assert.match(code, /^      run_ci: \$\{\{ steps\.ci\.outputs\.run_ci \}\}$/m);
-    const steps = code.split(/^(?=      - )/m);
+    assert.match(code, /^ {6}run_ci: \$\{\{ steps\.ci\.outputs\.run_ci \}\}$/m);
+    const steps = code.split(/^(?= {6}- )/m);
     const ci = steps.find((step) => /^\s+id: ci$/m.test(step));
     assert.ok(ci, 'no step with id: ci');
     // Only the trusted script runs in that step, so nothing from the PR writes to its output file.

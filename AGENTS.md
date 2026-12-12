@@ -15,7 +15,7 @@ Before building a feature, write down the user scenarios, the future Playwright 
 - Put page interactions in `tests/pages` and setup in `tests/fixtures`. Specs read as scenarios.
 - Put every `await expect(...)` assertion in the test or in a helper named `expectSomething`. The lint gate counts only those as assertions.
 - Tag each test `@smoke`, `@e2e`, `@api` or `@visual`; CI selects suites by tag.
-- Start each test title with its ID, as in `test('P1-M6-01: login with valid credentials succeeds', …)`; the run summary and failure trends group by it, and `lint:tests` fails a title without one. Take the next free ID and add it to the roadmap table.
+- Start each test title with its ID, as in `test('P1-M6-01: login with valid credentials succeeds', …)`; the run summary and failure trends group by it, and `lint` fails a title without one. Take the next free ID and add it to the roadmap table.
 - Assert with retrying `await expect(locator)…` and check one behaviour per test.
 - Give every test its own state; Playwright starts each with an empty cart and storage, so tests never depend on each other.
 - Take data from `tests/data` and reach pages by relative path; `baseURL` is set in the config.
@@ -41,9 +41,13 @@ Before building a feature, write down the user scenarios, the future Playwright 
 
 The dependency gate (`npm run analyze:deps`) runs before any install and requires a package that is at least 7 days old with at least 1,000 weekly downloads. Install with `--ignore-scripts` (`.npmrc` sets it). Pin Playwright and Playwright MCP to one version each.
 
+## Suppressions
+
+Fix the cause instead of adding `eslint-disable`, `@ts-ignore` or `@ts-expect-error`. The "New suppression comments" check fails a PR that adds one, unless a code owner has reviewed it and the description has a line per file: `Suppression added: <file> <what and why>, approved by <name>`. The reason after the file is required; a line without one approves nothing. Add the line only after the human has approved the suppression.
+
 ## Checks before you push
 
-Run `npm run lint:tests`, `npm run test:ai` and `npm run build`. `main` requires the single `CI result` check; the jobs behind it are listed in `docs/TESTING.md`.
+Run `npm run lint`, `npm run test:ai` and `npm run build`. `main` requires the single `CI result` check; the jobs behind it are listed in `docs/TESTING.md`.
 
 ## Pull requests
 

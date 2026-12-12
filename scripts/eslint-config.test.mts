@@ -43,7 +43,7 @@ describe('LINT: Playwright test lint gate', () => {
 
   it('LINT-05: a helper named expectSomething counts as an assertion', async () => {
     const rules = await rulesFor(
-      `${header}async function expectHome(p: any) { await expect(p).toHaveURL('/'); }\ntest('P0-M0-01: x', async ({ page }) => { await expectHome(page); });`,
+      `${header}import type { Page } from '@playwright/test';\nasync function expectHome(p: Page) { await expect(p).toHaveURL('/'); }\ntest('P0-M0-01: x', async ({ page }) => { await expectHome(page); });`,
     );
     assert.deepEqual(rules, []);
   });
@@ -52,6 +52,47 @@ describe('LINT: Playwright test lint gate', () => {
     const body = "async ({ page }) => { await page.goto('/'); await expect(page.getByRole('heading')).toBeVisible(); }";
     assert.deepEqual(await rulesFor(`${header}test('no id here', ${body});`), ['playwright/valid-title']);
     assert.deepEqual(await rulesFor(`${header}test('P2-M6-05: has an id', ${body});`), []);
+  });
+
+  it('LINT-08: an eslint-disable comment that suppresses nothing fails', async () => {
+    // Built by concatenation so this file holds no directive the suppression check would count.
+    const directive = 'eslint-' + 'disable-next-line playwright/no-wait-for-timeout';
+    const code = `${header}test('P0-M0-01: x', async ({ page }) => {\n  // ${directive}\n  await expect(page).toHaveURL('/');\n});`;
+    const [result] = await eslint.lintText(code, { filePath: 'tests/e2e/sample.spec.ts' });
+    // ESLint's default only warns, and a warning doesn't fail `eslint`; severity 2 is an error.
+    assert.deepEqual(
+      result!.messages.map((message) => ({ severity: message.severity, message: message.message })),
+      [
+        {
+          severity: 2,
+          message: "Unused eslint-disable directive (no problems were reported from 'playwright/no-wait-for-timeout').",
+        },
+      ],
+    );
+  });
+
+  it('LINT-09: app code, AI tooling, scripts and root configs are linted too', async () => {
+    const files = ['app/src/sample.tsx', 'ai/shared/sample.mts', 'scripts/sample.mjs', 'tests/reporters/sample.ts', 'sample.config.ts'];
+    for (const filePath of files) {
+      assert.deepEqual(await rulesFor('const unused = 1;\n', filePath), ['@typescript-eslint/no-unused-vars'], filePath);
+    }
+  });
+
+  it('LINT-10: build output and reports are not linted', async () => {
+    for (const filePath of ['app/dist/assets/index.js', 'playwright-report/trace/index.js', 'reports/mutation/x.js']) {
+      assert.ok(await eslint.isPathIgnored(filePath), filePath);
+    }
+  });
+
+  it('LINT-11: ESLint\'s core recommended rules apply to every source file', async () => {
+    for (const filePath of ['scripts/sample.mjs', 'ai/shared/sample.mts', 'app/src/sample.tsx']) {
+      assert.deepEqual(await rulesFor('export function f() {\n  debugger;\n}\n', filePath), ['no-debugger'], filePath);
+    }
+  });
+
+  it('LINT-12: React hooks rules apply to the app', async () => {
+    const code = "import { useState } from 'react';\nexport function C({ on }: { on: boolean }) {\n  if (on) {\n    useState(0);\n  }\n  return null;\n}\n";
+    assert.deepEqual(await rulesFor(code, 'app/src/sample.tsx'), ['react-hooks/rules-of-hooks']);
   });
 
   it('LINT-06: a well-formed test passes', async () => {

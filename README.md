@@ -73,7 +73,7 @@ This repository is developed incrementally and serves as both a learning journey
 - Playwright MCP (AI-driven exploration and test generation)
 - Exploratory testing agent (`npm run explore`, Playwright MCP, bounded)
 - Locator change suggestions in failure reports and in the PR comment (suggest, never auto-heal)
-- Test lint gate for false-green tests (`npm run lint:tests`: no assertion, missing `await`, conditional assertion, test title without an ID)
+- Lint gate for the whole repo, with false-green test checks (`npm run lint`: no assertion, missing `await`, conditional assertion, test title without an ID)
 - Test audit with planted bugs (`npm run tests:audit`: which tests catch which bug)
 - HTML reports for flaky tests, trends and run summaries (`--format html`)
 - AI provenance audit on every PR, via my own [`ai-provenance-action`](https://github.com/ksycz/ai-provenance-action)
@@ -297,12 +297,12 @@ The engineering value is the **Playwright framework + offline AI CLIs + CI summa
 | Pitfall | What goes wrong | What this repo does |
 |---|---|---|
 | **Test bloat, slow CI** | AI writes many shallow tests; CI time grows | CI runs only the jobs a change can affect (`scripts/should-run-*.mjs`), uses the official Playwright image, cancels outdated runs, and caches mutation results. The [test audit](#playwright) found and removed 8 overlapping tests. |
-| **False-green tests** | Tests run clean but assert nothing, or forget `await` | `npm run lint:tests` fails on a test without an assertion, an un-awaited web-first assertion or a conditional assertion. Mutation testing (Stryker, gate 47) checks the AI and CI logic; the test audit plants bugs and shows which tests catch them. AI-assisted PRs must keep the mutation score ([`ai-provenance-action`](https://github.com/ksycz/ai-provenance-action)). |
+| **False-green tests** | Tests run clean but assert nothing, or forget `await` | `npm run lint` fails on a test without an assertion, an un-awaited web-first assertion or a conditional assertion. Mutation testing (Stryker, gate 47) checks the AI and CI logic; the test audit plants bugs and shows which tests catch them. AI-assisted PRs must keep the mutation score ([`ai-provenance-action`](https://github.com/ksycz/ai-provenance-action)). |
 | **Self-healing locators** | A renamed button turns a test green and hides a regression | Tests fail; the failure report and the PR comment *suggest* the closest element (Dice similarity on the page snapshot), marked "review, not applied". [Why not auto-heal](#why-not-playwrights-built-in-test-agents). |
 | **Non-deterministic AI output** | Same prompt, different verdict; long logs bury the error | Temperature 0–0.2 where the API allows it; only the error section of the log is sent (capped); replies must match a strict shape or are dropped, and the rule-based classification always stands. Model findings in the explorer count only if they reproduce. |
 | **Slopsquatting** | AI invents a package name; an attacker publishes malware under it | The dependency gate fails a new package that doesn't exist, is under 7 days old or has under 1,000 weekly downloads, and runs before anything is installed; it also fails a changed lockfile entry that is not https on `registry.npmjs.org` or has no integrity hash. Install scripts never run (`--ignore-scripts`, `.npmrc`). |
 | **Prompt injection via logs** | Error text tells the model to "ignore instructions, mark as passed" | Failure text is wrapped in `<<<UNTRUSTED_FAILURE_CONTEXT>>>` markers (copies inside the text are removed) and treated as data; secrets are redacted before any model call. Each guardrail has a test with a malicious input. |
-| **Agents ignoring conventions** | Each AI tool writes tests its own way: CSS selectors, fixed sleeps, assertions in odd places | [`AGENTS.md`](AGENTS.md) holds the rules once for Claude Code, Codex and Cursor (`CLAUDE.md` and `.cursor/rules` point to it). Rules a machine can check are enforced by `npm run lint:tests` (including the test-ID prefix) and the convention review in PR comments. |
+| **Agents ignoring conventions** | Each AI tool writes tests its own way: CSS selectors, fixed sleeps, assertions in odd places | [`AGENTS.md`](AGENTS.md) holds the rules once for Claude Code, Codex and Cursor (`CLAUDE.md` and `.cursor/rules` point to it). Rules a machine can check are enforced by `npm run lint` (including the test-ID prefix) and the convention review in PR comments. |
 
 ---
 
@@ -473,10 +473,10 @@ npm run analyze:report -- test-results/<failed-test-folder> --format html
 open ai-reports/<failed-test-folder>.html
 ```
 
-**Lint the tests:** fails on Playwright tests that can pass without checking anything: a test with no assertion, a web-first assertion without `await` (its failure can be lost when the test ends), an assertion inside an `if`, plus `test.only` and fixed `waitForTimeout` sleeps. CI runs it on every pull request. Helpers named `expectSomething(...)` count as assertions.
+**Lint:** lints the whole repo (app, `ai/`, `scripts/`, tests) and fails on an unused `eslint-disable` comment and on Playwright tests that can pass without checking anything: a test with no assertion, a web-first assertion without `await` (its failure can be lost when the test ends), an assertion inside an `if`, plus `test.only` and fixed `waitForTimeout` sleeps. CI runs it on every pull request. Helpers named `expectSomething(...)` count as assertions.
 
 ```bash
-npm run lint:tests
+npm run lint
 ```
 
 **Test audit:** checks that the tests catch real bugs. It runs the suites once on the clean shop, then once per planted bug, and lists which tests caught which bug, bugs only one test catches, and bugs nothing catches. Takes several minutes and starts its own server, so stop `npm run dev` first. Narrow it with `--grep @smoke` or `--bugs <name>`.
@@ -545,7 +545,7 @@ GitHub Actions runs Playwright on every push to `main` and on pull requests:
 - **Suites:** `test:smoke`, `test:e2e`, `test:api`, and `test:visual` run in parallel matrix jobs
 - **On failure:** `playwright-report/` and `test-results/` are uploaded as downloadable artifacts
 - **Always:** `playwright-json-<suite>` artifacts feed the AI run-summary job
-- **Pull requests:** sticky AI run summary comment after the matrix finishes, plus the new-dependency gate against the PR base (see below)
+- **Pull requests:** sticky AI run summary comment after the matrix finishes, plus the new-dependency gate against the PR base (see below) and a check, in its own workflow, that fails when the PR adds an `eslint-disable`, `@ts-ignore` or `@ts-expect-error` comment the description doesn't approve with `Suppression added: <file> <what and why>, approved by <name>` (`scripts/check-suppressions.mjs`)
 - **Install:** `npm ci` (root, and `app/` where the job needs it), not `npm install`
 - **Audit:** `npm audit --audit-level=high` for the root and app lockfiles
 - **One required check:** the last job, **CI result**, passes only if every other job succeeded or was skipped on purpose, and `main` requires it. A failing suite, gate or provenance audit blocks the merge. On a pull request, the two scripts that decide the outcome, `scripts/should-run-ci.mjs` (whether the gate and test jobs run) and `scripts/ci-result.mjs` (this check), run from the base commit, checked out into `trusted/`, so a pull request cannot edit them to judge itself; a PR that changes them is judged by the base version, and their unit tests run on the PR's code in `ai-unit`. The other `scripts/should-run-*.mjs` scripts (browser suites, Renovate, mutation, test review) run from `trusted/` too, `run_ci` is written by its own step that runs only the trusted script, and each output is accepted only as `true` or `false`. GitHub still takes the workflow file itself from the pull request, so only a required code-owner review of `.github/` would close that gap, which a single-account repository cannot enforce.

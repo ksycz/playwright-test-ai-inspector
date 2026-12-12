@@ -33,12 +33,14 @@ jobs:
 
       # run_ci decides whether dep-gate and most other jobs run, and the installing jobs accept a
       # skipped gate. So on a pull request should-run-ci.mjs comes from the base commit: run from the
-      # PR checkout, a PR could edit it to report "false" and skip its own dependency gate. The PR
-      # checkout above supplies only the changed file list. A PR that changes should-run-ci.mjs is
+      # PR checkout, a PR could edit it to report "false" and skip its own dependency gate. For it,
+      # the PR checkout supplies only the changed file list. A PR that changes should-run-ci.mjs is
       # therefore judged by the base version; its own unit tests still run on the PR's code in
       # ai-unit. On push and schedule should-run-ci.mjs is not run, so nothing is checked out here.
-      # Limit: on pull_request GitHub takes this workflow file itself from the PR, so a PR can still
-      # edit these lines; only a required code-owner review of .github/ closes that.
+      # Limits: the other should-run-*.mjs scripts below still run from the PR checkout in the same
+      # step. And on pull_request GitHub takes this workflow file itself from the PR, so a PR can
+      # still edit these lines; only a required code-owner review of .github/ closes that, which a
+      # single-account repository cannot enforce.
       - name: Checkout trusted tooling (base branch)
         if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -518,7 +520,8 @@ jobs:
       # It reads only the needs results below, so the PR's own files are not checked out at all.
       # A PR that changes ci-result.mjs is therefore judged by the base version; its own unit tests
       # still run on the PR's code in ai-unit. Limit: on pull_request GitHub takes this workflow
-      # file from the PR, so only a required code-owner review of .github/ closes that gap.
+      # file from the PR, so only a required code-owner review of .github/ closes that gap, which a
+      # single-account repository cannot enforce.
       - name: Checkout trusted tooling (base branch)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

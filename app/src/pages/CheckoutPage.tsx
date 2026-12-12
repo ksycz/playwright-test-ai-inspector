@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useCart } from '@/context/CartContext';
 import type { CheckoutFormData, CheckoutFormErrors } from '@/types/order';
@@ -33,9 +33,9 @@ export default function CheckoutPage() {
   const [fieldErrors, setFieldErrors] = useState<CheckoutFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   /** Blocks empty-cart redirect while submit navigates away after clearCart(). */
-  const isCompletingOrderRef = useRef(false);
+  const [isCompletingOrder, setIsCompletingOrder] = useState(false);
 
-  if (items.length === 0 && !isCompletingOrderRef.current) {
+  if (items.length === 0 && !isCompletingOrder) {
     return <Navigate to="/cart" replace />;
   }
 
@@ -54,7 +54,7 @@ export default function CheckoutPage() {
     }
 
     setIsSubmitting(true);
-    isCompletingOrderRef.current = true;
+    setIsCompletingOrder(true);
 
     const order = {
       id: generateOrderId(),

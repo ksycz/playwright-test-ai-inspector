@@ -6,7 +6,7 @@ import { redactSecrets } from './redact.mts';
  * The detail is shortened and redacted; it never contains the request.
  */
 export async function apiError(provider: string, response: Response): Promise<Error> {
-  let detail = '';
+  let detail: string;
   try {
     const body = await response.text();
     try {

@@ -39,6 +39,7 @@
     "trace": "playwright show-trace"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@playwright/mcp": "0.0.86",
     "@playwright/test": "^1.57.0",
@@ -47,6 +48,7 @@
     "@types/node": "^26.0.0",
     "eslint": "^10.14.0",
     "eslint-plugin-playwright": "^2.12.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "typescript": "~6.0",
     "typescript-eslint": "^8.72.2"
   }

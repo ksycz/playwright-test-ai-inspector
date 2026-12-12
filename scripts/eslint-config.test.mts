@@ -84,6 +84,17 @@ describe('LINT: Playwright test lint gate', () => {
     }
   });
 
+  it('LINT-11: ESLint\'s core recommended rules apply to every source file', async () => {
+    for (const filePath of ['scripts/sample.mjs', 'ai/shared/sample.mts', 'app/src/sample.tsx']) {
+      assert.deepEqual(await rulesFor('export function f() {\n  debugger;\n}\n', filePath), ['no-debugger'], filePath);
+    }
+  });
+
+  it('LINT-12: React hooks rules apply to the app', async () => {
+    const code = "import { useState } from 'react';\nexport function C({ on }: { on: boolean }) {\n  if (on) {\n    useState(0);\n  }\n  return null;\n}\n";
+    assert.deepEqual(await rulesFor(code, 'app/src/sample.tsx'), ['react-hooks/rules-of-hooks']);
+  });
+
   it('LINT-06: a well-formed test passes', async () => {
     const rules = await rulesFor(
       `${header}test('P0-M0-01: x', async ({ page }) => { await page.goto('/'); await expect(page.getByRole('heading')).toBeVisible(); });`,

@@ -1,7 +1,9 @@
 // Lint gate for the whole repo: the app, the AI tooling, the scripts and the Playwright tests.
 // The Playwright block catches tests that can pass without checking anything.
 // It fails CI (unlike the convention review in ai/pr-review, which only comments).
+import js from '@eslint/js';
 import playwright from 'eslint-plugin-playwright';
+import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default [
@@ -24,6 +26,8 @@ export default [
     // noInlineConfig stays off: some disables are legitimate.
     linterOptions: { reportUnusedDisableDirectives: 'error' },
   },
+  // ESLint's own recommended rules for every source file (debugger, empty blocks, unreachable code...).
+  { files: ['**/*.{ts,tsx,mts,cts,js,mjs,cjs}'], ...js.configs.recommended },
   // TypeScript-ESLint's recommended rules for every source file. Not type-aware: the root and
   // the app use different TypeScript versions, and lint stays fast without a type check.
   ...tseslint.configs.recommended.map((config) => ({
@@ -42,6 +46,15 @@ export default [
       ],
     },
   },
+  {
+    // These regexes match control characters on purpose: they strip or reject them from
+    // untrusted text (redirect targets, generated test code, Playwright's coloured output).
+    files: ['app/src/utils/redirectPath.ts', 'ai/explorer/draft.mts', 'scripts/tests-audit.mts'],
+    rules: { 'no-control-regex': 'off' },
+  },
+  // The app is React with hooks (context providers, pages): hooks called conditionally or with
+  // missing effect dependencies break at runtime, not at build time.
+  { files: ['app/src/**/*.{ts,tsx}'], ...reactHooks.configs.flat.recommended },
   {
     files: ['tests/**/*.ts'],
     ignores: ['tests/reporters/**'],

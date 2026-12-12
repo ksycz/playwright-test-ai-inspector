@@ -106,4 +106,57 @@ describe('CI result: one required check for the whole workflow', () => {
       assert.doesNotMatch(code, /working-directory: trusted/, file);
     }
   });
+
+  // The changes job's run_ci decides whether dep-gate runs, and installing jobs accept a skipped
+  // gate; ci-result decides the required check. Both scripts come from the base commit on a PR.
+  function jobCode(name: string): string {
+    const workflow = readFileSync('.github/workflows/playwright.yml', 'utf8');
+    const jobsSection = workflow.slice(workflow.indexOf('\njobs:\n'));
+    const block = jobsSection.split(/^(?=  [a-z][a-z-]*:$)/m).find((b) => new RegExp(`^  ${name}:$`, 'm').test(b));
+    assert.ok(block, `no ${name} job`);
+    return block.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
+  }
+  function trustedCheckout(code: string): string {
+    const step = code.split(/^(?=      - )/m).find((s) => /actions\/checkout@/.test(s) && /^\s+path: trusted$/m.test(s));
+    assert.ok(step, 'no checkout with path: trusted');
+    assert.match(step, /^\s+persist-credentials: false$/m);
+    return step;
+  }
+
+  it('CR-09: the changes job decides run_ci with the base branch\'s should-run-ci.mjs', () => {
+    const code = jobCode('changes');
+    assert.match(trustedCheckout(code), /^\s+ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}$/m);
+    assert.match(code, /^\s+node-version-file: trusted\/\.nvmrc$/m);
+    assert.match(code, /\| node trusted\/scripts\/should-run-ci\.mjs\)/);
+    assert.doesNotMatch(code, /node (?!trusted\/)\S*should-run-ci\.mjs/);
+    assert.doesNotMatch(code, /npm run/);
+  });
+
+  it('CR-10: "CI result" runs the base branch\'s ci-result.mjs on a pull request', () => {
+    const code = jobCode('ci-result');
+    // On push and schedule there is no PR: the commit being run is already the trusted ref.
+    assert.match(trustedCheckout(code), /^\s+ref: \$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.sha \}\}$/m);
+    assert.match(code, /^\s+node-version-file: trusted\/\.nvmrc$/m);
+    assert.match(code, /^\s+run: node trusted\/scripts\/ci-result\.mjs$/m);
+    assert.doesNotMatch(code, /node (?!trusted\/)\S*ci-result\.mjs/);
+    assert.doesNotMatch(code, /npm run/);
+  });
+
+  it('CR-11: run_ci comes from its own step, and no should-run script runs from the PR checkout', () => {
+    const code = jobCode('changes');
+    assert.match(code, /^      run_ci: \$\{\{ steps\.ci\.outputs\.run_ci \}\}$/m);
+    const steps = code.split(/^(?=      - )/m);
+    const ci = steps.find((step) => /^\s+id: ci$/m.test(step));
+    assert.ok(ci, 'no step with id: ci');
+    // Only the trusted script runs in that step, so nothing from the PR writes to its output file.
+    const scripts = [...ci.matchAll(/node ([^\s)"]+)/g)].map((m) => m[1]);
+    assert.deepEqual(scripts, ['trusted/scripts/should-run-ci.mjs']);
+    // Every decision script is called through a directory that is trusted/scripts on a pull request.
+    assert.doesNotMatch(code, /node scripts\/should-run-/);
+    assert.match(code, /^\s+dir=trusted\/scripts$/m);
+    // An output is written only if it is exactly true or false, so a script cannot add lines.
+    for (const step of steps.filter((step) => /GITHUB_OUTPUT/.test(step))) {
+      assert.match(step, /true\|false\) ;;/, step.split('\n')[0]);
+    }
+  });
 });
